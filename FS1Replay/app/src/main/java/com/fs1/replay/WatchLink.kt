@@ -18,7 +18,7 @@ import java.util.concurrent.TimeoutException
 
 /**
  * BLE side of the FS1 uploader. Protocol logic (AT sequence, write types, retry/ack rules,
- * timeouts) is ported 1:1 from the original fs1replay MainActivity that is confirmed on hardware.
+ * timeouts) is ported 1:1 from the original FS1Canvas MainActivity that is confirmed on hardware.
  */
 @SuppressLint("MissingPermission")
 class WatchLink(private val ctx: Context, private val ui: Listener) {

@@ -9,34 +9,34 @@
 9        android:targetSdkVersion="34" />
 10
 11    <uses-feature
-11-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:4:5-90
+11-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:4:5-90
 12        android:name="android.hardware.bluetooth_le"
-12-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:4:19-63
+12-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:4:19-63
 13        android:required="true" />
-13-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:4:64-87
+13-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:4:64-87
 14
 15    <!-- Small haptic taps in the editor -->
 16    <uses-permission android:name="android.permission.VIBRATE" />
-16-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:7:5-66
-16-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:7:22-63
+16-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:7:5-66
+16-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:7:22-63
 17
 18    <!-- Android 12+ -->
 19    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-19-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:10:5-76
-19-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:10:22-73
+19-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:10:5-76
+19-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:10:22-73
 20    <!-- Android 10-11 -->
 21    <uses-permission
-21-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:12:5-95
+21-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:12:5-95
 22        android:name="android.permission.BLUETOOTH"
-22-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:12:22-65
+22-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:12:22-65
 23        android:maxSdkVersion="30" />
-23-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:12:66-92
+23-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:12:66-92
 24    <uses-permission
-24-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:13:5-101
+24-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:13:5-101
 25        android:name="android.permission.BLUETOOTH_ADMIN"
-25-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:13:22-71
+25-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:13:22-71
 26        android:maxSdkVersion="30" />
-26-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:13:72-98
+26-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:13:72-98
 27
 28    <permission
 28-->[androidx.core:core:1.13.1] /home/g_kj/.gradle/caches/transforms-4/8e0a0bff2d388b6446750efdf4a5758f/transformed/core-1.13.1/AndroidManifest.xml:22:5-24:47
@@ -50,43 +50,43 @@
 32-->[androidx.core:core:1.13.1] /home/g_kj/.gradle/caches/transforms-4/8e0a0bff2d388b6446750efdf4a5758f/transformed/core-1.13.1/AndroidManifest.xml:26:22-94
 33
 34    <application
-34-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:15:5-32:19
+34-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:15:5-32:19
 35        android:allowBackup="false"
-35-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:20:9-36
+35-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:20:9-36
 36        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
 36-->[androidx.core:core:1.13.1] /home/g_kj/.gradle/caches/transforms-4/8e0a0bff2d388b6446750efdf4a5758f/transformed/core-1.13.1/AndroidManifest.xml:28:18-86
 37        android:debuggable="true"
 38        android:extractNativeLibs="false"
 39        android:icon="@mipmap/ic_launcher"
-39-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:16:9-43
+39-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:16:9-43
 40        android:label="@string/app_name"
-40-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:18:9-41
+40-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:18:9-41
 41        android:roundIcon="@mipmap/ic_launcher_round"
-41-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:17:9-54
+41-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:17:9-54
 42        android:supportsRtl="true"
-42-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:21:9-35
+42-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:21:9-35
 43        android:testOnly="true"
 44        android:theme="@style/Theme.FS1" >
-44-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:19:9-41
+44-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:19:9-41
 45        <activity
-45-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:22:9-31:20
+45-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:22:9-31:20
 46            android:name="com.fs1.replay.MainActivity"
-46-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:23:13-41
+46-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:23:13-41
 47            android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout"
-47-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:25:13-106
+47-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:25:13-106
 48            android:exported="true"
-48-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:24:13-36
+48-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:24:13-36
 49            android:windowSoftInputMode="adjustResize" >
-49-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:26:13-55
+49-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:26:13-55
 50            <intent-filter>
-50-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:27:13-30:29
+50-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:27:13-30:29
 51                <action android:name="android.intent.action.MAIN" />
-51-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:28:17-69
-51-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:28:25-66
+51-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:28:17-69
+51-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:28:25-66
 52
 53                <category android:name="android.intent.category.LAUNCHER" />
-53-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:29:17-77
-53-->/home/g_kj/fastrack/revFS1/FS1Replay/app/src/main/AndroidManifest.xml:29:27-74
+53-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:29:17-77
+53-->/home/g_kj/fastrack/revFS1/FS1Canvas/app/src/main/AndroidManifest.xml:29:27-74
 54            </intent-filter>
 55        </activity>
 56

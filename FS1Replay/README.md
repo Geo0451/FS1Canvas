@@ -1,8 +1,8 @@
-# FS1Replay
+# FS1Canvas
 
 **Design custom watch faces for the Fastrack Revoltt FS1 and send them to your watch over Bluetooth.**
 
-FS1Replay is a reverse-engineered, fully-featured watch-face editor and BLE sender in one Android app. No PC needed — edit and upload straight from your phone.
+FS1Canvas is a reverse-engineered, fully-featured watch-face editor and BLE sender in one Android app. No PC needed — edit and upload straight from your phone.
 
 ## Features
 
@@ -33,7 +33,7 @@ No Google Play account needed. The debug APK will ask "Do you trust this app?" d
 4. **Fullscreen**: tap ⛶ above the preview to fine-tune widget positions with arrow keys
 5. **Send to watch**: tap "Send to watch", choose your watch MAC (or it remembers the last one), and wait for the progress bar
 
-The watch MAC defaults to `B1:82:66:8C:6C:E1` (from the original fs1replay app); change it in "Watch MAC / reconnect".
+The watch MAC defaults to `B1:82:66:8C:6C:E1` (from the original FS1Canvas app); change it in "Watch MAC / reconnect".
 
 Downloads (patched.bin, writes_body.txt) save to `Downloads/FS1/`.
 
@@ -52,7 +52,7 @@ Downloads (patched.bin, writes_body.txt) save to `Downloads/FS1/`.
 
 ## Building from source
 
-1. Open the FS1Replay folder in Android Studio (Hedgehog or newer)
+1. Open the FS1Canvas folder in Android Studio (Hedgehog or newer)
 2. Let Gradle sync
 3. Click the **Build** hammer icon (or Build menu → Build APK)
 4. Wait ~3 min for "BUILD SUCCESSFUL"
