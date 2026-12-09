@@ -578,6 +578,7 @@ function setStat(id, msg, cls) {
 // Byte helpers
 // ============================================================================
 function readU16LE(bytes, off) { return bytes[off] | (bytes[off + 1] << 8); }
+function readS16LE(bytes, off) { const v = readU16LE(bytes, off); return v >= 0x8000 ? v - 0x10000 : v; }   // positions may be negative (partly off the left/top edge)
 function writeU16LE(bytes, off, val) { bytes[off] = val & 0xFF; bytes[off + 1] = (val >> 8) & 0xFF; }
 function readU32LE(bytes, off) {
   return (bytes[off] | (bytes[off+1]<<8) | (bytes[off+2]<<16) | (bytes[off+3]<<24)) >>> 0;
@@ -794,8 +795,8 @@ async function loadTemplate(name, bytes) {
     widgetState = {}; selectedKey = null;
     for (const w of WIDGET_DEFS) {
       widgetState[w.key] = {
-        x: readU16LE(templateBytes, xOff(w)),
-        y: readU16LE(templateBytes, yOff(w)),
+        x: readS16LE(templateBytes, xOff(w)),
+        y: readS16LE(templateBytes, yOff(w)),
         w: readU16LE(templateBytes, wOff(w)),
         h: readU16LE(templateBytes, hOff(w)),
         visible: true,
@@ -963,8 +964,8 @@ document.getElementById('btn-reset-positions').addEventListener('click', () => {
   for (const w of WIDGET_DEFS) {
     const prevVisible = widgetState[w.key] ? widgetState[w.key].visible : true;
     widgetState[w.key] = {
-      x: readU16LE(templateBytes, xOff(w)),
-      y: readU16LE(templateBytes, yOff(w)),
+      x: readS16LE(templateBytes, xOff(w)),
+      y: readS16LE(templateBytes, yOff(w)),
       w: readU16LE(templateBytes, wOff(w)),
       h: readU16LE(templateBytes, hOff(w)),
       visible: prevVisible,
@@ -1326,7 +1327,7 @@ function refreshAll(){
   if(!templateBytes) return;
   WIDGET_DEFS.forEach((w,i)=>{ const s=widgetState[w.key], sid=wset[w.key]; if(!s) return;
     if(sid){ const set=sets[sid], P=getPx(set); s.vw=sampleIdx(i,groups[set.idx]).length*P.W; s.vh=P.H; } else { s.vw=s.w; s.vh=s.h; }
-    s.x=Math.min(s.x,Math.max(0,IMG_W-s.vw)); s.y=Math.min(s.y,Math.max(0,IMG_H-s.vh)); });
+    if(s.vw<=IMG_W) s.x=Math.min(s.x,IMG_W-s.vw); if(s.vh<=IMG_H) s.y=Math.min(s.y,IMG_H-s.vh); });   // a widget wider than the screen keeps its position
   buildWidgetDOM(); updateWidgetTable();
 }
 function drawGlyphs(){
@@ -1385,7 +1386,7 @@ function updateGroupTable(){
       <button type="button" class="rp" aria-label="Rotate 1 degree right">+</button>
       <button type="button" class="rn" aria-label="Rotate 90 degrees">⟳90</button>
       <button type="button" class="rv" aria-label="Reset rotation">${s.rot || 0}°</button>
-    </div>` : ''}
+    </div>` : (texty ? `<div class="note">Digits can’t be rotated: the watch draws them one by one.</div>` : '')}
     ${canOwn ? `<label class="sw"><span>Separate copy<small>Off: changes also apply to ${esc(others || 'the others')}.</small></span><input type="checkbox" class="co" ${own ? 'checked' : ''}></label>`
       : (shared ? `<div class="note">These changes also apply to ${esc(others)}.</div>` : '')}`;
   hbox.innerHTML = `<div class="step" aria-label="Height"><button type="button" class="hm" aria-label="Smaller">−</button>
@@ -1480,7 +1481,7 @@ function addWidgetToTemplate(build){
   for (const w of WIDGET_DEFS) {
     if (widgetState[w.key]) continue; // keep existing widgets' current x/y/visible as-is
     widgetState[w.key] = {
-      x: readU16LE(templateBytes, xOff(w)), y: readU16LE(templateBytes, yOff(w)),
+      x: readS16LE(templateBytes, xOff(w)), y: readS16LE(templateBytes, yOff(w)),
       w: readU16LE(templateBytes, wOff(w)), h: readU16LE(templateBytes, hOff(w)),
       visible: true,
     };
@@ -1630,7 +1631,7 @@ function updateFsDock() { updateDock(); }
 
 $('fs-home').addEventListener('click', () => {
   const w = WIDGET_DEFS.find(d => d.key === selectedKey), s = w && widgetState[w.key]; if (!s) return;
-  s.x = readU16LE(templateBytes, xOff(w)); s.y = readU16LE(templateBytes, yOff(w)); refreshAll();
+  s.x = readS16LE(templateBytes, xOff(w)); s.y = readS16LE(templateBytes, yOff(w)); refreshAll();
 });
 $('vis-btn').addEventListener('click', () => {
   const s = widgetState[selectedKey], w = WIDGET_DEFS.find(d => d.key === selectedKey); if (!s) return;
