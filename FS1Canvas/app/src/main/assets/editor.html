@@ -931,7 +931,6 @@ function buildWidgetDOM() {
     el.style.left = (s.x * CANVAS_SCALE) + 'px';
     el.style.top = (s.y * CANVAS_SCALE) + 'px';
     el.style.opacity = s.visible ? '1' : '0.3';
-    const rd = readoutRot(w, WIDGET_DEFS.indexOf(w)); if (rd) el.style.transform = `rotate(${rd}deg)`;
     el.innerHTML = ''; el.style.background = 'transparent';
     el.title = w.label + (s.visible ? '' : ' (hidden on watch)');
     if (w.key === selectedKey) el.classList.add('sel');
@@ -1149,7 +1148,7 @@ function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
   pad = pad || 0; opt = opt || {};
   const rigid = !!opt.rigid, ol = opt.outline || null, oW = ol ? ol.o : 0;   // rigid: turn each digit cell as a whole; outline: {hex, o}   // pad > 0 is only used by tests: draws into a larger canvas so clipping can be measured
   const texts = groupTexts(g) || [...'0123456789./-:'].slice(0, g.imgs.length), isNum = g.kind === 4, fg = hex2rgb(colorHex);
-  const deg = (isNum && !rigid) ? 0 : (((rot || 0) % 360) + 360) % 360, turn = deg !== 0, rotated = turn && !rigid, rad = deg * Math.PI / 180;
+  const deg = (((rot || 0) % 360) + 360) % 360, turn = deg !== 0, rotated = turn && !rigid, rad = deg * Math.PI / 180;
   const cs = Math.abs(Math.cos(rad)), sn = Math.abs(Math.sin(rad)), MARGIN = 0.25;
   const fam = `"${font}", sans-serif`;
   const c = document.createElement('canvas'); c.width = W + 2 * pad; c.height = H + 2 * pad; const x = c.getContext('2d', { willReadFrequently: true });
@@ -1167,6 +1166,7 @@ function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
   // The scale comes from the digits (or the words), so symbols like / . - : never shrink the numbers; they are fitted one by one.
   const prim = ink.filter((e, i) => !isNum || /[0-9]/.test(texts[i]));
   const maxW = Math.max(...prim.map(e => e.l + e.r)), A0 = Math.max(...prim.map(e => e.a)), D0 = Math.max(...prim.map(e => e.d)), UH = A0 + D0;
+  const aW = Math.max(...ink.map(e => e.l + e.r)), aA = Math.max(...ink.map(e => e.a)), aD = Math.max(...ink.map(e => e.d));   // every glyph, symbols included
   const fitRect = (w, h, t) => {
     const availX = W / 2 - MARGIN - t / 2, availY = H / 2 - MARGIN - t / 2;
     return Math.max(0.05, Math.min(1, w > 0 ? availX / (w / 2) : 1, h > 0 ? availY / (h / 2) : 1));
@@ -1199,15 +1199,17 @@ function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
   let CW = W, CH = H;
   if (rigid && turn) { CW = Math.max(2, Math.ceil(W * cs + H * sn) + 2); CH = Math.max(2, Math.ceil(W * sn + H * cs) + 2); }   // the whole cell, turned
   if (rotated) {                         // cell that holds the whole set of words turned by `deg`
-    const w1 = maxW * k + te, h1 = UH * k + te;
+    const w1 = aW * k + te, h1 = (aA + aD) * k + te;
     CW = Math.max(2, Math.ceil(w1 * cs + h1 * sn + 2 * MARGIN + 1)); CH = Math.max(2, Math.ceil(w1 * sn + h1 * cs + 2 * MARGIN + 1));
+    // digits sit in a row, so keep the space the font leaves between them (it shrinks as the digits turn on their side)
+    if (isNum) CW += Math.max(2, Math.round(Math.max(0, W - (maxW * k + te)) * cs));
   }
   const big = rotated || (rigid && turn), rc = big ? document.createElement('canvas') : c;
   if (big) { rc.width = CW + 2 * pad; rc.height = CH + 2 * pad; }
   const rx = big ? rc.getContext('2d', { willReadFrequently: true }) : x;
   rx.textAlign = 'center';
   let base;
-  if (rotated) base = (CH + A - D) / 2;
+  if (rotated) base = (CH + aA * k - aD * k) / 2;
   else {
     rx.font = `${size0 * k}px ${fam}`;
     const m2 = rx.measureText(ref), legacy = (H + m2.actualBoundingBoxAscent - m2.actualBoundingBoxDescent) / 2;
@@ -1246,7 +1248,7 @@ function rotatePx(pxs, g, W, H, deg) {
     const xx = i % W, yy = (i / W) | 0; if (xx < x0) x0 = xx; if (xx > x1) x1 = xx; if (yy < y0) y0 = yy; if (yy > y1) y1 = yy; }
   if (x1 < 0) return { W, H, px: pxs };
   const iw = x1 - x0 + 1, ih = y1 - y0 + 1, ux = x0 + iw / 2, uy = y0 + ih / 2;
-  const NW = Math.max(2, Math.ceil(iw * cs + ih * sn) + 2), NH = Math.max(2, Math.ceil(iw * sn + ih * cs) + 2);
+  const NW = Math.max(2, Math.ceil(iw * cs + ih * sn) + 2) + (g.kind === 4 ? Math.max(2, Math.round(Math.max(0, W - iw) * cs)) : 0), NH = Math.max(2, Math.ceil(iw * sn + ih * cs) + 2);
   const src = document.createElement('canvas'); src.width = W; src.height = H; const sx = src.getContext('2d');
   const dst = document.createElement('canvas'); dst.width = NW; dst.height = NH; const dc = dst.getContext('2d', { willReadFrequently: true });
   const px = pxs.map(p => {
@@ -1359,7 +1361,7 @@ function initSets(){
     wset[w.key]=String(idx); if(!sets[idx]) sets[idx]={idx,color:g.orig,font:'',H:g.H,rot:0}; }
 }
 function setPixels(s){
-  const g=groups[s.idx], H=s.H, W=Math.max(1,Math.round(g.W*H/g.H)), rot=g.kind===4?0:(((s.rot||0)%360)+360)%360, ol=outlineSpec(s);
+  const g=groups[s.idx], H=s.H, W=Math.max(1,Math.round(g.W*H/g.H)), rot=(((s.rot||0)%360)+360)%360, ol=outlineSpec(s);
   if(s.font){ const px=glyphPixels(g,s.font,s.color,W,H,rot,0,{outline:ol}); return {W:px.W||W,H:px.H||H,px}; }
   let px=g.px; if(s.color!==g.orig) px=px.map(p=>tintPx(p,g,s.color));
   if(H!==g.H) px=px.map(p=>scalePx(p,g,W,H));
@@ -1369,82 +1371,12 @@ function setPixels(s){
 }
 function getPx(s){ const k=s.color+'|'+s.font+'|'+s.H+'|'+(s.rot||0)+'|'+(s.outline||'')+'|'+fontReady(s.font); if(s._k!==k){ s._v=setPixels(s); s._k=k; } return s._v; }
 
-// ============================================================================
-// Rotating a whole readout (Hours / Minutes).
-// The watch draws "08" as picture 0 then picture 8 on one fixed row, and a digit's picture is the same in either place.
-// So every digit becomes its own widget: the cell is as wide as the screen, the widget starts at x = -(position x screen width),
-// and the other digit's cell falls off the screen. The turned glyph is baked into that digit's own pictures at its own spot.
-// ============================================================================
-function readoutInfo(w, i) {
-  const sid = wset[w.key]; if (!sid) return null; const set = sets[sid], g = groups[set.idx];
-  if (!(g.kind === 4 && g.imgs.length >= 10 && i <= 1)) return null;        // the first two numeric widgets are hours and minutes
-  return { set, g, N: 2, tensMax: i === 0 ? 2 : 5 };
-}
-function readoutRot(w, i) { const s = widgetState[w.key]; return s && readoutInfo(w, i) ? (((s.rot || 0) % 360) + 360) % 360 : 0; }
-function readoutGeom(s, P, N, deg) {
-  const r = deg * Math.PI / 180, c = Math.cos(r), sn = Math.sin(r), cx = s.x + N * P.W / 2, cy = s.y + P.H / 2, pos = [];
-  for (let p = 0; p < N; p++) { const u = (p + 0.5) * P.W - N * P.W / 2; pos.push({ p, gx: cx + u * c, gy: cy + u * sn }); }
-  return { pos, cx, cy };
-}
-function makeRotCells(set, deg) {
-  const g = groups[set.idx], H = set.H, W = Math.max(1, Math.round(g.W * H / g.H)), ol = outlineSpec(set);
-  if (set.font) { const px = glyphPixels(g, set.font, set.color, W, H, deg, 0, { rigid: true, outline: ol }); return { BW: px.W, BH: px.H, px }; }
-  let px = g.px; if (set.color !== g.orig) px = px.map(p => tintPx(p, g, set.color));
-  if (H !== g.H) px = px.map(p => scalePx(p, g, W, H));
-  if (ol) px = outlineBitmap(px, g, W, H, ol.hex, ol.o);
-  const r = rotateCellPx(px, g, W, H, deg); return { BW: r.W, BH: r.H, px: r.px };
-}
-function rotCells(set, deg) {
-  const k = set.color + '|' + set.font + '|' + set.H + '|' + (set.outline || '') + '|' + deg + '|' + fontReady(set.font);
-  if (set._rk !== k) { set._rv = makeRotCells(set, deg); set._rk = k; } return set._rv;
-}
-function drawRotatedReadout(x, w, i, s, deg) {       // preview: exactly where the watch will put each turned digit
-  const info = readoutInfo(w, i), P = getPx(info.set), R = rotCells(info.set, deg), geo = readoutGeom(s, P, info.N, deg);
-  sampleIdx(i, info.g).forEach((d, p) => {
-    const tmp = document.createElement('canvas'); tmp.width = R.BW; tmp.height = R.BH; const t = tmp.getContext('2d'), id = t.createImageData(R.BW, R.BH);
-    R.px[d].forEach((v, k) => { if (v === info.g.key) return; const q = unpack565(v); id.data.set([q[0], q[1], q[2], 255], k * 4); });
-    t.putImageData(id, 0, 0); x.drawImage(tmp, Math.round(geo.pos[p].gx - R.BW / 2), Math.round(geo.pos[p].gy - R.BH / 2));
-  });
-}
-function applyRotatedReadouts(buf) {
-  const jobs = [];
-  WIDGET_DEFS.forEach((w, i) => { const s = widgetState[w.key], info = readoutInfo(w, i), deg = readoutRot(w, i); if (s && s.visible && info && deg) jobs.push({ w, s, info, deg }); });
-  if (!jobs.length) return buf;
-  const extra = [], repl = new Map(), cnt0 = readU32(buf, CNT_OFF);
-  for (const { w, s, info, deg } of jobs) {
-    const P = getPx(info.set), R = rotCells(info.set, deg), geo = readoutGeom(s, P, info.N, deg), key = info.g.key;
-    for (let p = 0; p < info.N; p++) {
-      const gx0 = Math.round(geo.pos[p].gx - R.BW / 2), gy0 = Math.round(geo.pos[p].gy - R.BH / 2);
-      const top = Math.max(0, Math.min(IMG_H - 1, gy0)), bot = Math.min(IMG_H, gy0 + R.BH), hh = Math.max(1, bot - top);
-      const maxD = p === 0 ? info.tensMax : 9, dirIdx = cnt0 + extra.length;
-      for (let d = 0; d <= maxD; d++) {
-        const arr = new Uint16Array(IMG_W * hh).fill(key);
-        for (let yy = 0; yy < R.BH; yy++) { const sy = gy0 + yy - top; if (sy < 0 || sy >= hh) continue;
-          for (let xx = 0; xx < R.BW; xx++) { const sxp = gx0 + xx; if (sxp < 0 || sxp >= IMG_W) continue; const v = R.px[d][yy * R.BW + xx]; if (v !== key) arr[sy * IMG_W + sxp] = v; } }
-        extra.push(encodeImage(arr, IMG_W, hh));
-      }
-      const base = p === 0 ? w.base : firstFreeSlot(buf);
-      if (base === null || base === undefined) throw new Error('Not enough free widget slots to rotate this readout.');
-      if (p > 0) buf.set(buf.slice(w.base, w.base + SLOT_SIZE), base);
-      writeU16LE(buf, base + 0xC, -p * IMG_W); writeU16LE(buf, base + 0xE, top);
-      writeU16LE(buf, base + 0x14, IMG_W); writeU16LE(buf, base + 0x16, hh); buf[base + 0x18] = dirIdx;
-    }
-    log(`${w.label}: turned ${deg}° as ${info.N} single-digit widgets.`, 'warn');
-  }
-  // the original pictures of a readout that was turned are no longer used by any widget: shrink them to nothing
-  const turned = new Set(jobs.map(j => j.w.key)), seen = new Set();
-  for (const { w, info } of jobs) { const sid = wset[w.key]; if (seen.has(sid) || sid.includes(':')) continue; seen.add(sid);
-    if (WIDGET_DEFS.every(o => wset[o.key] !== sid || turned.has(o.key))) info.g.imgs.forEach(im => repl.set(im.idx, encodeImage(new Uint16Array([info.g.key]), 1, 1))); }
-  return rebuildImages(buf, repl, extra);
-}
-function freeSlotCount(d) { let n = 0; const c = new Uint8Array(d); for (let i = 0; i < 20; i++) { const b = firstFreeSlot(c); if (b === null || b === undefined) break; writeU16LE(c, b + 0x14, 1); n++; } return n; }
-function readoutsNeedingSlots() { let n = 0; WIDGET_DEFS.forEach((w, i) => { const s = widgetState[w.key]; if (s && s.visible && readoutRot(w, i)) n++; }); return n; }
+// ---- how big the finished face is (rotation and outlines make the pictures bigger) ----
 let _sizeT = 0;
 function scheduleSizeNote(id) { clearTimeout(_sizeT); _sizeT = setTimeout(() => updateSizeNote(id), 350); }
 function faceSize() { try { return buildPatchedBin({ quiet: true }).length; } catch (e) { return null; } }
 function updateSizeNote(id) {
-  const el = document.getElementById(id || 'rot-note'); if (!el) return; const n = faceSize();
-  if (n == null) { el.className = 'note warn'; el.textContent = 'Not enough free widget slots to rotate this readout.'; return; }
+  const el = document.getElementById(id || 'rot-note'); if (!el) return; const n = faceSize(); if (n == null) { el.textContent = ''; return; }
   const kb = Math.round(n / 1024); el.className = 'note' + (n > 235030 ? ' warn' : '');
   el.textContent = n > 235030 ? `Face size ${kb} KB: bigger than any face known to send (230 KB). A smaller height or font helps.` : `Face size ${kb} KB (faces up to 230 KB have sent fine).`;
 }
@@ -1484,7 +1416,6 @@ function drawGlyphs(){
   const c=document.getElementById('glyphCanvas'); if(!c||!templateBytes) return;
   const x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height);
   WIDGET_DEFS.forEach((w,i)=>{ const s=widgetState[w.key], sid=wset[w.key]; if(!s||!s.visible||!sid) return;
-    const rotDeg=readoutRot(w,i); if(rotDeg){ drawRotatedReadout(x,w,i,s,rotDeg); return; }
     const set=sets[sid], g=groups[set.idx], P=getPx(set); let px0=s.x;
     for(const gi of sampleIdx(i,g)){
       const tmp=document.createElement('canvas'); tmp.width=P.W; tmp.height=P.H; const t=tmp.getContext('2d'), id=t.createImageData(P.W,P.H);
@@ -1519,7 +1450,7 @@ function updateGroupTable(){
   if (!w) { box.innerHTML = '<div class="note">Tap a widget on the preview to style it.</div>'; return; }
   const sid = wset[w.key];
   if (!sid) { box.innerHTML = `<div class="note"><b>${esc(w.label)}</b> is drawn by the watch itself, so there is no colour or font to change here.</div>`; return; }
-  const s = sets[sid], g = groups[s.idx], own = sid.includes(':'), texty = groupTexts(g) !== null, isDigits = g.kind === 4, ri = readoutInfo(w, WIDGET_DEFS.indexOf(w)), rotatable = !isDigits || !!ri, rotNow = ri ? ((widgetState[w.key].rot || 0)) : (s.rot || 0);
+  const s = sets[sid], g = groups[s.idx], own = sid.includes(':'), texty = groupTexts(g) !== null, isDigits = g.kind === 4, rotatable = true;
   const shared = !own && g.wkeys.length > 1, canOwn = g.wkeys.length > 1 && g.wkeys[0] !== w.key;
   const others = g.members.filter(m => m !== w.label).join(', ');
   const sg = suggestColours(w.key);
@@ -1533,11 +1464,11 @@ function updateGroupTable(){
       : `<div class="note">This one is a picture set, so only colour, size${rotatable ? ' and rotation' : ''} apply.</div>`}
     ${rotatable ? `<div class="srow rotrow" role="group" aria-label="Rotate this widget">
       <button type="button" class="rm" aria-label="Rotate 1 degree left">−</button>
-      <input type="range" class="rr" min="0" max="359" step="1" value="${rotNow}" aria-label="Rotation">
+      <input type="range" class="rr" min="0" max="359" step="1" value="${s.rot || 0}" aria-label="Rotation">
       <button type="button" class="rp" aria-label="Rotate 1 degree right">+</button>
       <button type="button" class="rn" aria-label="Rotate 90 degrees">⟳90</button>
-      <button type="button" class="rv" aria-label="Reset rotation">${rotNow}°</button>
-    </div>${ri ? '<div class="note" id="rot-note"></div>' : ''}` : (texty ? `<div class="note">Only the clock digits (Hours and Minutes) can be rotated.</div>` : '')}
+      <button type="button" class="rv" aria-label="Reset rotation">${s.rot || 0}°</button>
+    </div>${isDigits ? '<div class="note">The watch lines digits up in a row, so each digit is turned in place.</div>' : ''}${(s.rot || 0) ? '<div class="note" id="rot-note"></div>' : ''}` : ''}
     ${canOwn ? `<label class="sw"><span>Separate copy<small>Off: changes also apply to ${esc(others || 'the others')}.</small></span><input type="checkbox" class="co" ${own ? 'checked' : ''}></label>`
       : (shared ? `<div class="note">These changes also apply to ${esc(others)}.</div>` : '')}`;
   hbox.innerHTML = `<div class="step" aria-label="Height"><button type="button" class="hm" aria-label="Smaller">−</button>
@@ -1555,34 +1486,28 @@ function updateGroupTable(){
   hbox.querySelector('.hp').addEventListener('click', () => { ch.value = (+ch.value || s.H) + 1; ch.dispatchEvent(new Event('change')); });
   ch.addEventListener('keydown', e => { if (e.key === 'Enter') ch.blur(); });
 
-  // rotation: a word/icon turns as one picture (its cell grows and stays centred); Hours and Minutes turn as a whole readout
-  const rr = row.querySelector('.rr'), rv = row.querySelector('.rv'), ws = widgetState[w.key]; let lastDetent = rotNow % 90 === 0;
-  const curRot = () => ri ? (ws.rot || 0) : (s.rot || 0);
+  // rotation: the whole widget turns; its cell grows to hold it and stays centred where it was
+  const rr = row.querySelector('.rr'), rv = row.querySelector('.rv'); let lastDetent = (s.rot || 0) % 90 === 0;
   if (rr) {
     const setRot = (v, snap) => {
       v = ((Math.round(v) % 360) + 360) % 360;
       if (snap) for (const d of [0, 90, 180, 270, 360]) if (Math.abs(v - d) <= 3) { v = d % 360; break; }
       const det = v % 90 === 0; if (snap && det && !lastDetent) buzz(); lastDetent = det;
       rr.value = v; rv.textContent = v + '°';
-      if (curRot() === v) return;
-      if (ri) {
-        if (v && readoutsNeedingSlots() + (ws.rot ? 0 : 1) > freeSlotCount(templateBytes)) { toast('No free widget slots left to rotate this readout.'); rr.value = curRot(); rv.textContent = curRot() + '°'; return; }
-        ws.rot = v; refreshAll(); scheduleSizeNote(); return;
-      }
+      if ((s.rot || 0) === v) return;
       s.rot = v; const P = getPx(s);
       WIDGET_DEFS.forEach((d, i) => { if (wset[d.key] !== sid) return; const st = widgetState[d.key], n = sampleIdx(i, g).length;
         st.x = Math.round(st.x + (st.vw - n * P.W) / 2); st.y = Math.round(st.y + (st.vh - P.H) / 2); });
-      refreshAll();
+      refreshAll(); scheduleSizeNote();
     };
     rr.addEventListener('input', () => setRot(+rr.value, true));
     rv.addEventListener('click', () => setRot(0));
-    row.querySelector('.rn').addEventListener('click', () => setRot(curRot() + 90));
+    row.querySelector('.rn').addEventListener('click', () => setRot((s.rot || 0) + 90));
     [['.rm', -1], ['.rp', 1]].forEach(([sel, d]) => {
-      const b = row.querySelector(sel); let t, iv; const go = () => setRot(curRot() + d), stop = () => { clearTimeout(t); clearInterval(iv); };
+      const b = row.querySelector(sel); let t, iv; const go = () => setRot((s.rot || 0) + d), stop = () => { clearTimeout(t); clearInterval(iv); };
       b.addEventListener('pointerdown', ev => { ev.preventDefault(); go(); t = setTimeout(() => { iv = setInterval(go, 55); }, 380); });
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, stop));
     });
-    if (ri && curRot()) scheduleSizeNote();
   }
   const co = row.querySelector('.co');
   if (co) co.addEventListener('change', () => {
@@ -1677,9 +1602,9 @@ function downloadBlob(filename, blob) {
 
 function buildPatchedBin(opts) {
   opts = opts || {}; if (opts.quiet) LOG_MUTE++;
-  try { return buildPatchedBinCore(opts.expand !== false); } finally { if (opts.quiet) LOG_MUTE--; }
+  try { return buildPatchedBinCore(); } finally { if (opts.quiet) LOG_MUTE--; }
 }
-function buildPatchedBinCore(expand) {
+function buildPatchedBinCore() {
   if (!templateBytes) throw new Error('Load a template first.');
   let patched = new Uint8Array(templateBytes); // copy
 
@@ -1708,7 +1633,6 @@ function buildPatchedBinCore(expand) {
   }
   log('Wrote widget X/Y positions into patched buffer.');
   patched = applyGroupEdits(patched);
-  if (expand) patched = applyRotatedReadouts(patched);
 
   return patched;
 }
@@ -2169,8 +2093,7 @@ function scheduleSuggest() {          // the picture or the widget moved: refres
 // ============================================================================
 function widgetRegion(key) {
   const w = WIDGET_DEFS.find(d => d.key === key), idx = WIDGET_DEFS.indexOf(w), s = widgetState[key];
-  let x = s.x, y = s.y, vw = s.vw || s.w || 20, vh = s.vh || s.h || 20; const rd = readoutRot(w, idx);
-  if (rd) { const r = rd * Math.PI / 180, c = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r)), bw = vw * c + vh * sn, bh = vw * sn + vh * c; x += vw / 2 - bw / 2; y += vh / 2 - bh / 2; vw = bw; vh = bh; }
+  const x = s.x, y = s.y, vw = s.vw || s.w || 20, vh = s.vh || s.h || 20;
   const x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y)), x1 = Math.min(IMG_W, Math.ceil(x + vw)), y1 = Math.min(IMG_H, Math.ceil(y + vh));
   return { x: x0, y: y0, w: Math.max(2, x1 - x0), h: Math.max(2, y1 - y0) };
 }
@@ -2197,7 +2120,7 @@ const _anaCache = new Map();
 function colourAnalysis(key) {
   const c = currentSet(); const w = WIDGET_DEFS.find(d => d.key === key), sid = w && wset[w.key]; if (!sid) return { best: [], match: [], plain: [], inline: [], S: 0, weak: true, region: null };
   const set = sets[sid], r = widgetRegion(key), mode = set.outline || 'off';
-  const ck = [key, bgVersion, r.x, r.y, r.w, r.h, mode, set.font, set.H, readoutRot(w, WIDGET_DEFS.indexOf(w))].join('|');
+  const ck = [key, bgVersion, r.x, r.y, r.w, r.h, mode, set.font, set.H, set.rot || 0, set.color].join('|');
   if (_anaCache.has(ck)) return _anaCache.get(ck);
   const lums = inkLuminances(r), hues = pictureHues();
   const scoreOf = hex => { const L = lumRGB(...rgbOf(hex));
@@ -2236,10 +2159,7 @@ function tileFor(hex, key, size) {
   const tmp = { ...c.s, color: hex, _k: null, _rk: null }, st = widgetState[key], g = c.g;
   const put = (px, W2, H2, X, Y) => { const t = document.createElement('canvas'); t.width = W2; t.height = H2; const tc = t.getContext('2d'), id = tc.createImageData(W2, H2);
     px.forEach((v, k) => { if (v === g.key) return; const q = unpack565(v); id.data.set([q[0], q[1], q[2], 255], k * 4); }); tc.putImageData(id, 0, 0); ctx.drawImage(t, Math.round(X - x0), Math.round(Y - y0)); };
-  const rd = readoutRot(c.w, c.i);
-  if (rd) { const info = readoutInfo(c.w, c.i), P = getPx(tmp), R = rotCells(tmp, rd), geo = readoutGeom(st, P, info.N, rd);
-    sampleIdx(c.i, g).forEach((d, p) => put(R.px[d], R.BW, R.BH, geo.pos[p].gx - R.BW / 2, geo.pos[p].gy - R.BH / 2)); }
-  else { const P = getPx(tmp); let X = st.x; for (const gi of sampleIdx(c.i, g)) { put(P.px[gi], P.W, P.H, X, st.y); X += P.W; } }
+  const P = getPx(tmp); let X = st.x; for (const gi of sampleIdx(c.i, g)) { put(P.px[gi], P.W, P.H, X, st.y); X += P.W; }
   return cv;
 }
 function openColourSheet() { if (!currentSet()) return; buildColourSheet(); openSheet('sheet-colour', false); }
@@ -2366,32 +2286,19 @@ function saveFace() {
   const stem = sanitizeFaceName($('face-name-in').value), name = stem + '.bin';
   if (!window.Android) { $('btn-export-bin').click(); return; }            // browser preview: just download the file
   if (faceList.some(t => !t.user && t.name.toLowerCase() === name.toLowerCase())) { toast('A built-in face already uses that name.'); return; }
-  let bin; try { bin = buildPatchedBin({ expand: false }); } catch (e) { log('Save failed: ' + e.message, 'err'); return; }
+  let bin; try { bin = buildPatchedBin(); } catch (e) { log('Save failed: ' + e.message, 'err'); return; }
   const thumb = captureThumb();
   if (!window.Android.saveTemplate(name, bytesToB64(bin))) { log('Could not save ' + name + '.', 'err'); toast('Could not save that name.'); return; }
-  try { localStorage.setItem('thumb:' + name, thumb); localStorage.setItem('lastTemplate', name); saveTurnSidecar(name); } catch (_) {}
+  try { localStorage.setItem('thumb:' + name, thumb); localStorage.setItem('lastTemplate', name); } catch (_) {}
   listFaces(); currentFace = name; setFaceName(name); renderFaces();
   log(`Saved face ${name}.`, 'ok'); toast(`Saved “${stem}”.`);
-}
-// A rotated readout is only baked in when sending, so a saved face stays editable: remember the turn (and the font it was drawn in) beside the file.
-function saveTurnSidecar(name) {
-  const side = {}; WIDGET_DEFS.forEach((w, i) => { const s = widgetState[w.key], info = readoutInfo(w, i);
-    if (s && info && s.rot) side[w.key] = { rot: s.rot, font: info.set.font || '', color: info.set.color, H: info.set.H, outline: info.set.outline || '' }; });
-  if (Object.keys(side).length) localStorage.setItem('turn:' + name, JSON.stringify(side)); else localStorage.removeItem('turn:' + name);
-}
-function applyTurnSidecar(name) {
-  let side = null; try { side = JSON.parse(localStorage.getItem('turn:' + name) || 'null'); } catch (_) {}
-  if (!side) return;
-  WIDGET_DEFS.forEach((w, i) => { const o = side[w.key], info = readoutInfo(w, i); if (!o || !info) return;
-    Object.assign(info.set, { font: o.font, color: o.color, H: o.H, outline: o.outline }); widgetState[w.key].rot = o.rot; });
-  refreshAll();
 }
 async function pickFace(name) {
   const b64 = window.Android && window.Android.getTemplate(name);
   if (!b64) { log('Face not found: ' + name, 'err'); return false; }
   try { localStorage.setItem('lastTemplate', name); } catch (_) {}
   const ok = await loadTemplate(name, b64ToBytes(b64));
-  if (ok) { applyTurnSidecar(name); currentFace = name; if (!thumbFor(name)) storeThumb(name); renderFaces(); resetView(); }
+  if (ok) { currentFace = name; if (!thumbFor(name)) storeThumb(name); renderFaces(); resetView(); }
   return ok;
 }
 $('btn-save-face').addEventListener('click', saveFace);
@@ -2434,7 +2341,7 @@ async function initNative() {
   $('btn-send').addEventListener('click', () => {
     try {
       const patched = buildPatchedBin();
-      if (patched.length > 235030) toast(`This face is ${Math.round(patched.length / 1024)} KB, bigger than any face known to send (230 KB). It may fail; a smaller height or fewer rotated readouts helps.`);
+      if (patched.length > 235030) toast(`This face is ${Math.round(patched.length / 1024)} KB, bigger than any face known to send (230 KB). It may fail; a smaller height or font helps.`);
       const lines = buildWritesBodyLines(patched);
       log(`Sending ${lines.length} writes to the watch…`);
       window.Android.sendToWatch(lines.join('\n'));
