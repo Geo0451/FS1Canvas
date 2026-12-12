@@ -268,6 +268,9 @@
   .rotrow .rn{font-size:13px;font-weight:700;color:var(--amber);min-width:52px}
   .rotrow .rv{min-width:52px;font:13px var(--mono);color:#FFD2B0}
   .rotrow input[type=range]{min-width:60px}
+  .sprow .lbl{font-size:13px;min-width:62px;color:var(--text)}
+  .sprow .vv{min-width:52px;font:13px var(--mono);color:#FFD2B0;text-align:right}
+  .sprow .sv{min-width:52px;font:13px var(--mono);color:#FFD2B0;text-align:right}
   /* ---- faces tab ---- */
   .faces-top{display:flex;gap:8px}
   .faces-top input{flex:1;min-width:0}
@@ -955,7 +958,7 @@ function attachDrag(el, wdef) {
     let newLeft = origLeft + dx, newTop = origTop + dy;
     const s = widgetState[wdef.key];
     const vw = s.vw||s.w, vh = s.vh||s.h;
-    let nx = Math.max(0, Math.min(newLeft / CANVAS_SCALE, IMG_W - vw)), ny = Math.max(0, Math.min(newTop / CANVAS_SCALE, IMG_H - vh));
+    let nx = Math.max(0, Math.min(newLeft / CANVAS_SCALE, IMG_W - vw)), ny = Math.max(0, Math.min(newTop / CANVAS_SCALE, IMG_H - Math.max(vh, s.cellH || 0)));
     const sn = e.shiftKey ? null : snapPos(wdef.key, nx, ny, vw, vh);
     if (sn) { nx = sn.x; ny = sn.y; }
     showGuides(sn);
@@ -1144,6 +1147,8 @@ function fontReady(f) {   // lets the cache notice when a lazily loaded font arr
   let ok = 1; try { ok = document.fonts.check(`40px "${f}"`) ? 1 : 0; } catch (_) {}
   if (ok) FONT_READY[f] = 1; return ok;
 }
+// Partly covered edge pixels are snapped to 3 strengths (used by tilted readouts so the pictures stay small).
+function qAlpha(m) { return m >= 0.75 ? 1 : m >= 0.4 ? 0.55 : 0.25; }
 function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
   pad = pad || 0; opt = opt || {};
   const rigid = !!opt.rigid, ol = opt.outline || null, oW = ol ? ol.o : 0;   // rigid: turn each digit cell as a whole; outline: {hex, o}   // pad > 0 is only used by tests: draws into a larger canvas so clipping can be measured
@@ -1234,7 +1239,7 @@ function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
     rx.fillText(ch, gx, by); rx.restore();
     const a2 = rx.getImageData(0, 0, PW, PH).data, px = new Uint16Array(PW * PH);
     for (let i2 = 0; i2 < PW * PH; i2++) { const al = a2[i2 * 4 + 3]; let v = g.key;
-      if (al >= 64) { const m = Math.min(1, al * gain / 255);
+      if (al >= 64) { let m = Math.min(1, al * gain / 255); if (opt.qa) m = qAlpha(m);
         v = ol ? pack565([a2[i2 * 4] * m, a2[i2 * 4 + 1] * m, a2[i2 * 4 + 2] * m]) : pack565(fg.map(f => f * m)); if (v === g.key) v ^= 1; } px[i2] = v; }
     return px;
   });
@@ -1265,7 +1270,7 @@ function rotatePx(pxs, g, W, H, deg) {
 }
 
 // Turn each cell of a bitmap set as a rigid whole (used for whole-readout rotation); the result cell is the turned cell's bounding box.
-function rotateCellPx(pxs, g, W, H, deg) {
+function rotateCellPx(pxs, g, W, H, deg, qa) {
   const r = deg * Math.PI / 180, cs = Math.abs(Math.cos(r)), sn = Math.abs(Math.sin(r));
   const NW = Math.max(2, Math.ceil(W * cs + H * sn) + 2), NH = Math.max(2, Math.ceil(W * sn + H * cs) + 2);
   const src = document.createElement('canvas'); src.width = W; src.height = H; const sx = src.getContext('2d');
@@ -1277,7 +1282,7 @@ function rotateCellPx(pxs, g, W, H, deg) {
     dc.translate(NW / 2, NH / 2); dc.rotate(r); dc.translate(-W / 2, -H / 2); dc.imageSmoothingQuality = 'high'; dc.drawImage(src, 0, 0); dc.restore();
     const a = dc.getImageData(0, 0, NW, NH).data, out = new Uint16Array(NW * NH);
     for (let i = 0; i < NW * NH; i++) { const al = a[i * 4 + 3]; let v = g.key;
-      if (al >= 64) { v = pack565([a[i * 4] * al / 255, a[i * 4 + 1] * al / 255, a[i * 4 + 2] * al / 255]); if (v === g.key) v ^= 1; }
+      if (al >= 64) { const kk = qa ? qAlpha(al / 255) : al / 255; v = pack565([a[i * 4] * kk, a[i * 4 + 1] * kk, a[i * 4 + 2] * kk]); if (v === g.key) v ^= 1; }
       out[i] = v; }
     return out; });
   return { W: NW, H: NH, px };
@@ -1359,8 +1364,9 @@ function initSets(){
   for(const g of Object.values(groups)) g.px=g.imgs.map(im=>decodePx(templateBytes,im));
   for(const w of WIDGET_DEFS){ const idx=templateBytes[w.base+0x18], g=groups[idx]; if(!g) continue;
     wset[w.key]=String(idx); if(!sets[idx]) sets[idx]={idx,color:g.orig,font:'',H:g.H,rot:0}; }
+  markPairs();
 }
-function setPixels(s){
+function setPixelsFlat(s){
   const g=groups[s.idx], H=s.H, W=Math.max(1,Math.round(g.W*H/g.H)), rot=(((s.rot||0)%360)+360)%360, ol=outlineSpec(s);
   if(s.font){ const px=glyphPixels(g,s.font,s.color,W,H,rot,0,{outline:ol}); return {W:px.W||W,H:px.H||H,px}; }
   let px=g.px; if(s.color!==g.orig) px=px.map(p=>tintPx(p,g,s.color));
@@ -1369,7 +1375,84 @@ function setPixels(s){
   if(rot) return rotatePx(px,g,W,H,rot);
   return {W,H,px};
 }
-function getPx(s){ const k=s.color+'|'+s.font+'|'+s.H+'|'+(s.rot||0)+'|'+(s.outline||'')+'|'+fontReady(s.font); if(s._k!==k){ s._v=setPixels(s); s._k=k; } return s._v; }
+
+// ============================================================================
+// Tilted readouts (Hours / Minutes).
+// The watch draws a two-digit widget as two cells side by side, always from the same ten pictures, so the
+// first digit can never sit higher than the second. The trick: make each cell 240 px wide and hang the widget
+// over BOTH screen edges (x < 0 and x + 2*240 > 240). The screen then shows only the right part of cell 0 and
+// the left part of cell 1, so one picture can hold two drawings: the first digit (right part) and the second
+// digit (left part), each at its own height. The first digit has to stay left of the second (one vertical line
+// splits them), so tilted digits are spread apart by about their own height x tan(angle).
+// Hardware-verified: a cell cut by the screen edge is clipped pixel by pixel (diag1/4/5/6 + rotated45 tests).
+// ============================================================================
+function tiltRange(deg) { return deg !== 0 && (deg <= 90 || deg >= 270); }   // reading order only works while the first digit stays left
+const TILT_CELL = 240, TILT_MINH = 110, TILT_DYMAX = 2.14;   // 2.14 = tan(65deg): steeper tilts keep this staircase
+// Hours and Minutes (the first two widgets) are the two-digit readouts; a set can tilt only if every widget using it is one of them.
+function markPairs() {
+  for (const [sid, s] of Object.entries(sets)) {
+    const g = groups[s.idx]; let ok = !!g && g.kind === 4 && g.imgs.length >= 10, n = 0;
+    WIDGET_DEFS.forEach((w, i) => { if (wset[w.key] === sid) { n++; if (i > 1) ok = false; } });
+    s.pair = ok && n > 0;
+  }
+}
+function visBox(P, n) { return P.tilt ? { w: P.tilt.inkW, h: P.tilt.inkH } : { w: n * P.W, h: P.H }; }
+// Where the widget really sits on the watch. For a tilt, (x,y) in widgetState is the corner of the visible pair.
+function wGeom(key, P) { const st = widgetState[key]; return P && P.tilt ? { x: st.x + P.tilt.D - TILT_CELL, y: st.y } : { x: st.x, y: st.y }; }
+function reflowSet(sid, g, s) {   // keep every widget that uses this set centred where it was after its size changed
+  const P = getPx(s);
+  WIDGET_DEFS.forEach((d, i) => { if (wset[d.key] !== sid) return; const st = widgetState[d.key], V = visBox(P, sampleIdx(i, g).length);
+    st.x = Math.round(st.x + (st.vw - V.w) / 2); st.y = Math.round(st.y + (st.vh - V.h) / 2); });
+}
+function inkMaxW(pxs, W, H, key) {   // widest digit ink (0-9) in a set of W x H pictures
+  let best = 1; for (let d = 0; d < 10 && d < pxs.length; d++) { let lo = W, hi = -1; const p = pxs[d];
+    for (let i = 0; i < W * H; i++) if (p[i] !== key) { const x = i % W; if (x < lo) lo = x; if (x > hi) hi = x; }
+    if (hi >= lo) best = Math.max(best, hi - lo + 1); }
+  return best;
+}
+function tiltSet(s, g, W, H, rot, ol) {
+  let R, natW;
+  if (s.font) { const px = glyphPixels(g, s.font, s.color, W, H, rot, 0, { rigid: true, outline: ol, qa: true }); R = { W: px.W, H: px.H, px };
+    natW = inkMaxW(glyphPixels(g, s.font, s.color, W, H, 0, 0, { outline: ol, qa: true }), W, H, g.key); }
+  else {
+    let px = g.px; if (s.color !== g.orig) px = px.map(p => tintPx(p, g, s.color));
+    if (H !== g.H) px = px.map(p => scalePx(p, g, W, H));
+    if (ol) px = outlineBitmap(px, g, W, H, ol.hex, ol.o);
+    natW = inkMaxW(px, W, H, g.key); R = rotateCellPx(px, g, W, H, rot, true);
+  }
+  const CW = R.W, CH = R.H, c0x = CW >> 1, c0y = CH >> 1, key = g.key, n = g.imgs.length;
+  let LO = 1e9, HI = -1e9, VLO = 1e9, VHI = -1e9;
+  for (let d = 0; d < 10; d++) { const p = R.px[d]; for (let i = 0; i < CW * CH; i++) { if (p[i] === key) continue;
+    const x = (i % CW) - c0x, y = ((i / CW) | 0) - c0y; if (x < LO) LO = x; if (x > HI) HI = x; if (y < VLO) VLO = y; if (y > VHI) VHI = y; } }
+  if (HI < LO) return null;
+  const deg = (((rot % 360) + 360) % 360), theta = (deg > 180 ? deg - 360 : deg) * Math.PI / 180;
+  const D = HI - LO + 1 + 3 + (s.sp || 0);                                   // horizontal step between the two digits (+3 px clear gap)
+  // Sideways the digits must clear each other (D). Up/down they need not: 0% = the spacing a normal row of these digits would
+  // have, turned by the angle (compact); 100% = digits stay exactly on the turned line (as spread out as D forces).
+  const dyLine = Math.max(-TILT_DYMAX * D, Math.min(TILT_DYMAX * D, D * Math.tan(theta))), dyNat = (natW + 3) * Math.sin(theta);
+  const dy = Math.round(dyNat + (dyLine - dyNat) * Math.max(0, Math.min(100, s.vk || 0)) / 100);
+  const inkW = D + (HI - LO + 1), inkH = Math.abs(dy) + (VHI - VLO + 1), Hc = Math.max(inkH, TILT_MINH);
+  if (inkW > IMG_W - 2 || Hc > IMG_H - 2) return null;                       // would not fit on the screen
+  const ct = TILT_CELL - D - LO, cu = -LO, rt = -VLO - Math.min(0, dy), ru = rt + dy;   // where the first / second digit's centre sits in the picture
+  const px = [];
+  for (let d = 0; d < n; d++) {
+    const out = new Uint16Array(TILT_CELL * Hc).fill(key);
+    if (d < 10) { const p = R.px[d]; for (let i = 0; i < CW * CH; i++) { if (p[i] === key) continue;
+      const x = (i % CW) - c0x, y = ((i / CW) | 0) - c0y;
+      out[(rt + y) * TILT_CELL + ct + x] = p[i]; out[(ru + y) * TILT_CELL + cu + x] = p[i]; } }
+    px.push(out);
+  }
+  return { W: TILT_CELL, H: Hc, px, tilt: { D, dy, LO, HI, VLO, VHI, inkW, inkH } };
+}
+function setPixels(s) {
+  const g = groups[s.idx], rot = (((s.rot || 0) % 360) + 360) % 360; let tfail = false;
+  if (s.pair && tiltRange(rot)) {
+    const H = s.H, W = Math.max(1, Math.round(g.W * H / g.H)), T = tiltSet(s, g, W, H, rot, outlineSpec(s));
+    if (T) return T; tfail = true;
+  }
+  const r = setPixelsFlat(s); if (tfail) r.tiltFail = true; return r;
+}
+function getPx(s){ const k=s.color+'|'+s.font+'|'+s.H+'|'+(s.rot||0)+'|'+(s.outline||'')+'|'+fontReady(s.font)+'|'+(s.pair?1:0)+'|'+(s.sp||0)+'|'+(s.vk||0); if(s._k!==k){ s._v=setPixels(s); s._k=k; } return s._v; }
 
 // ---- how big the finished face is (rotation and outlines make the pictures bigger) ----
 let _sizeT = 0;
@@ -1408,19 +1491,20 @@ function sampleIdx(i,g){
 function refreshAll(){
   if(!templateBytes) return;
   WIDGET_DEFS.forEach((w,i)=>{ const s=widgetState[w.key], sid=wset[w.key]; if(!s) return;
-    if(sid){ const set=sets[sid], P=getPx(set); s.vw=sampleIdx(i,groups[set.idx]).length*P.W; s.vh=P.H; } else { s.vw=s.w; s.vh=s.h; }
-    if(s.vw<=IMG_W) s.x=Math.min(s.x,IMG_W-s.vw); if(s.vh<=IMG_H) s.y=Math.min(s.y,IMG_H-s.vh); });   // a widget wider than the screen keeps its position
+    s.cellH=0;
+    if(sid){ const set=sets[sid], P=getPx(set), V=visBox(P,sampleIdx(i,groups[set.idx]).length); s.vw=V.w; s.vh=V.h; if(P.tilt){ s.cellH=P.H; s.x=Math.max(0,s.x); s.y=Math.max(0,s.y); } } else { s.vw=s.w; s.vh=s.h; }
+    if(s.vw<=IMG_W) s.x=Math.min(s.x,IMG_W-s.vw); if(s.vh<=IMG_H) s.y=Math.min(s.y,IMG_H-Math.max(s.vh,s.cellH||0)); });   // a widget wider than the screen keeps its position
   buildWidgetDOM(); updateWidgetTable();
 }
 function drawGlyphs(){
   const c=document.getElementById('glyphCanvas'); if(!c||!templateBytes) return;
   const x=c.getContext('2d'); x.clearRect(0,0,c.width,c.height);
   WIDGET_DEFS.forEach((w,i)=>{ const s=widgetState[w.key], sid=wset[w.key]; if(!s||!s.visible||!sid) return;
-    const set=sets[sid], g=groups[set.idx], P=getPx(set); let px0=s.x;
+    const set=sets[sid], g=groups[set.idx], P=getPx(set), gp=wGeom(w.key,P); let px0=gp.x;
     for(const gi of sampleIdx(i,g)){
       const tmp=document.createElement('canvas'); tmp.width=P.W; tmp.height=P.H; const t=tmp.getContext('2d'), id=t.createImageData(P.W,P.H);
       P.px[gi].forEach((v,k)=>{ if(v===g.key) return; const q=unpack565(v); id.data.set([q[0],q[1],q[2],255],k*4); });
-      t.putImageData(id,0,0); x.drawImage(tmp,px0,s.y); px0+=P.W; }
+      t.putImageData(id,0,0); x.drawImage(tmp,px0,gp.y); px0+=P.W; }
   });
 }
 
@@ -1468,7 +1552,7 @@ function updateGroupTable(){
       <button type="button" class="rp" aria-label="Rotate 1 degree right">+</button>
       <button type="button" class="rn" aria-label="Rotate 90 degrees">⟳90</button>
       <button type="button" class="rv" aria-label="Reset rotation">${s.rot || 0}°</button>
-    </div>${isDigits ? '<div class="note">The watch lines digits up in a row, so each digit is turned in place.</div>' : ''}${(s.rot || 0) ? '<div class="note" id="rot-note"></div>' : ''}` : ''}
+    </div>${s.pair ? `<div class="srow rotrow sprow" id="sp-row" style="display:none"><span class="lbl">Spacing</span><input type="range" class="sr" min="0" max="60" step="1" value="${s.sp || 0}" aria-label="Extra space between the digits"><span class="sv">+${s.sp || 0}</span></div><div class="srow rotrow sprow" id="vk-row" style="display:none"><span class="lbl">Vertical</span><input type="range" class="vr" min="0" max="100" step="1" value="${s.vk || 0}" aria-label="Vertical gap between the digits"><span class="vv">${s.vk || 0}%</span></div>` : ''}${isDigits ? '<div class="note" id="rot-hint"></div>' : ''}${(s.rot || 0) ? '<div class="note" id="rot-note"></div>' : ''}` : ''}
     ${canOwn ? `<label class="sw"><span>Separate copy<small>Off: changes also apply to ${esc(others || 'the others')}.</small></span><input type="checkbox" class="co" ${own ? 'checked' : ''}></label>`
       : (shared ? `<div class="note">These changes also apply to ${esc(others)}.</div>` : '')}`;
   hbox.innerHTML = `<div class="step" aria-label="Height"><button type="button" class="hm" aria-label="Smaller">−</button>
@@ -1487,6 +1571,18 @@ function updateGroupTable(){
   ch.addEventListener('keydown', e => { if (e.key === 'Enter') ch.blur(); });
 
   // rotation: the whole widget turns; its cell grows to hold it and stays centred where it was
+  const updateRotHint = () => {   // text under the rotation slider + the Spacing row (only shown while the pair is tilted)
+    const spr = row.querySelector('#sp-row'), hint = row.querySelector('#rot-hint'), deg = (((s.rot || 0) % 360) + 360) % 360, tilted = !!(s.pair && tiltRange(deg));
+    if (spr) spr.style.display = tilted ? 'flex' : 'none';
+    const vkr = row.querySelector('#vk-row'); if (vkr) vkr.style.display = tilted ? 'flex' : 'none';
+    if (s.rot && !row.querySelector('#rot-note')) { const nn = document.createElement('div'); nn.className = 'note'; nn.id = 'rot-note'; (hint || spr || row.querySelector('.rotrow') || row).after ? (hint || spr || row.querySelector('.rotrow')).after(nn) : row.appendChild(nn); }
+    if (!hint) return; const P = tilted ? getPx(s) : null;
+    hint.textContent = !s.pair ? 'The watch lines digits up in a row, so each digit is turned in place.'
+      : tilted ? (P && P.tiltFail ? 'Too big to tilt as a pair, so each digit is turned in place. Lower the height or the spacing.'
+          : 'The pair tilts as one, first digit on the left. Drag it to place it; it has to stay fully on screen. Spacing adds sideways room; Vertical goes from compact (0%) to digits exactly on the turned line (100%). Steeper than about 65° the digits keep a staircase.')
+      : deg ? 'Past 90° the watch cannot put the digits in reading order (it always draws the first digit on the left), so each digit is turned in place.'
+      : 'Turn it to tilt the hours and minutes as a pair.';
+  };
   const rr = row.querySelector('.rr'), rv = row.querySelector('.rv'); let lastDetent = (s.rot || 0) % 90 === 0;
   if (rr) {
     const setRot = (v, snap) => {
@@ -1495,10 +1591,8 @@ function updateGroupTable(){
       const det = v % 90 === 0; if (snap && det && !lastDetent) buzz(); lastDetent = det;
       rr.value = v; rv.textContent = v + '°';
       if ((s.rot || 0) === v) return;
-      s.rot = v; const P = getPx(s);
-      WIDGET_DEFS.forEach((d, i) => { if (wset[d.key] !== sid) return; const st = widgetState[d.key], n = sampleIdx(i, g).length;
-        st.x = Math.round(st.x + (st.vw - n * P.W) / 2); st.y = Math.round(st.y + (st.vh - P.H) / 2); });
-      refreshAll(); scheduleSizeNote();
+      s.rot = v; reflowSet(sid, g, s);
+      refreshAll(); updateRotHint(); scheduleSizeNote();
     };
     rr.addEventListener('input', () => setRot(+rr.value, true));
     rv.addEventListener('click', () => setRot(0));
@@ -1509,10 +1603,20 @@ function updateGroupTable(){
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => b.addEventListener(n, stop));
     });
   }
+  const sr = row.querySelector('.sr'), sv = row.querySelector('.sv');
+  if (sr) sr.addEventListener('input', () => {
+    const v = Math.round(+sr.value); sv.textContent = '+' + v; if ((s.sp || 0) === v) return;
+    s.sp = v; reflowSet(sid, g, s); refreshAll(); updateRotHint(); scheduleSizeNote(); });
+  const vr = row.querySelector('.vr'), vv = row.querySelector('.vv');
+  if (vr) vr.addEventListener('input', () => {
+    const v = Math.round(+vr.value); vv.textContent = v + '%'; if ((s.vk || 0) === v) return;
+    s.vk = v; reflowSet(sid, g, s); refreshAll(); updateRotHint(); scheduleSizeNote(); });
+  updateRotHint(); if (s.rot) scheduleSizeNote();
   const co = row.querySelector('.co');
   if (co) co.addEventListener('change', () => {
     if (co.checked) { const nid = g.idx + ':' + w.key; sets[nid] = {...s}; wset[w.key] = nid; }
     else { delete sets[sid]; wset[w.key] = String(g.idx); }
+    markPairs();
     updateGroupTable(); refreshAll(); });
 }
 
@@ -1623,8 +1727,9 @@ function buildPatchedBinCore() {
   for (const w of WIDGET_DEFS) {
     const s = widgetState[w.key];
     if (s.visible) {
-      writeU16LE(patched, xOff(w), s.x);
-      writeU16LE(patched, yOff(w), s.y);
+      const sid0 = wset[w.key], gp = wGeom(w.key, sid0 ? getPx(sets[sid0]) : null);   // a tilted readout hangs over both screen edges
+      writeU16LE(patched, xOff(w), gp.x);
+      writeU16LE(patched, yOff(w), gp.y);
     } else {
       writeU16LE(patched, xOff(w), HIDE_X);
       writeU16LE(patched, yOff(w), HIDE_Y);
@@ -2159,7 +2264,7 @@ function tileFor(hex, key, size) {
   const tmp = { ...c.s, color: hex, _k: null, _rk: null }, st = widgetState[key], g = c.g;
   const put = (px, W2, H2, X, Y) => { const t = document.createElement('canvas'); t.width = W2; t.height = H2; const tc = t.getContext('2d'), id = tc.createImageData(W2, H2);
     px.forEach((v, k) => { if (v === g.key) return; const q = unpack565(v); id.data.set([q[0], q[1], q[2], 255], k * 4); }); tc.putImageData(id, 0, 0); ctx.drawImage(t, Math.round(X - x0), Math.round(Y - y0)); };
-  const P = getPx(tmp); let X = st.x; for (const gi of sampleIdx(c.i, g)) { put(P.px[gi], P.W, P.H, X, st.y); X += P.W; }
+  const P = getPx(tmp), gp = wGeom(key, P); let X = gp.x; for (const gi of sampleIdx(c.i, g)) { put(P.px[gi], P.W, P.H, X, gp.y); X += P.W; }
   return cv;
 }
 function openColourSheet() { if (!currentSet()) return; buildColourSheet(); openSheet('sheet-colour', false); }
