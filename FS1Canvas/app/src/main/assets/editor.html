@@ -421,6 +421,9 @@
   /* judging clarity: the widget outlines would sit on top of the digits, so they step aside */
   body.fx-view .widget{border-color:transparent;box-shadow:none;pointer-events:none}
   body.fx-view .widget::before,body.fx-view .widget::after{display:none}
+  .sendfail{position:relative;padding-left:52px}
+  .sendfail .sfx{position:absolute;top:6px;left:6px;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:transparent;border-color:transparent;color:var(--text-2)}
+  @media (hover:hover){.sendfail .sfx:hover{background:var(--raised-2)}}
 </style>
 </head>
 <body>
@@ -534,11 +537,6 @@
                 <div class="chips" data-fx="shadow"><button type="button" data-v="off">Off</button><button type="button" data-v="crisp">Crisp</button><button type="button" data-v="soft">Soft</button></div></div>
               <div class="sprow" id="r-sdist"><span class="lbl">Distance</span><input type="range" data-k="sDist" min="1" max="3" step="1" aria-label="Shadow distance"><span class="sv"></span></div>
               <div class="sprow" id="r-sstr"><span class="lbl">Strength</span><input type="range" data-k="sStr" min="20" max="100" step="5" aria-label="Shadow strength"><span class="sv"></span></div>
-
-              <div class="sec">Behind the digits</div>
-              <div class="fxrow">
-                <div class="chips" data-fx="plate"><button type="button" data-v="off">Off</button><button type="button" data-v="dim">Dim</button><button type="button" data-v="plate">Plate</button></div></div>
-              <div class="sprow" id="r-pstr"><span class="lbl">Strength</span><input type="range" data-k="pStr" min="10" max="80" step="5" aria-label="Backdrop strength"><span class="sv"></span></div>
 
               <div class="sec">Picture</div>
               <div class="sprow"><span class="lbl">Contrast</span><input type="range" data-k="contrast" min="-50" max="50" step="5" aria-label="Contrast"><span class="sv"></span></div>
@@ -696,7 +694,7 @@ const HIDE_X = 250, HIDE_Y = 300;
 let templateBytes = null;   // Uint8Array of the loaded template, untouched
 let photoImg = null;        // HTMLImageElement
 // Clarity state (see the Clarity block further down). Everything is off by default.
-const CFX_DEFAULT = { auto: false, edge: 'classic', shadow: 'off', sDist: 2, sStr: 60, scope: 'all', plate: 'off', pStr: 30, contrast: 0, sat: 0, sharp: 0, dither: false };
+const CFX_DEFAULT = { auto: false, edge: 'classic', shadow: 'off', sDist: 2, sStr: 60, scope: 'all', contrast: 0, sat: 0, sharp: 0, dither: false };
 let cfx = { ...CFX_DEFAULT }, cfxOff = false, cfxDrag = 0, cfxDragSeq = 0, bgPx = null, bgBase = null, bgSigVal = 0, imgView = 'photo';
 let widgetState = {};       // key -> {x,y,w,h}
 let imageOffsetCached = null;
@@ -1104,7 +1102,7 @@ function attachDrag(el, wdef) {
     showGuides(sn);
     s.x = Math.round(nx); s.y = Math.round(ny);
     el.style.left = (s.x * CANVAS_SCALE) + 'px'; el.style.top = (s.y * CANVAS_SCALE) + 'px';
-    moved = true; if (cfx.plate !== 'off' && !cfxOff) cfxBgSoon();
+    moved = true;
     drawGlyphs();
     coordread.textContent = `${wdef.label}: x=${s.x} y=${s.y}`;
     updateWidgetTable(); updateFsDock();
@@ -1652,7 +1650,6 @@ function refreshAll(){
     s.cellH=0;
     if(sid){ const set=sets[sid], P=getPx(set), V=visBox(P,sampleIdx(i,groups[set.idx]).length); s.vw=V.w; s.vh=V.h; if(P.tilt){ s.cellH=P.H; s.x=Math.max(0,s.x); s.y=Math.max(0,s.y); } } else { s.vw=s.w; s.vh=s.h; }
     if(s.vw<=IMG_W) s.x=Math.min(s.x,IMG_W-s.vw); if(s.vh<=IMG_H) s.y=Math.min(s.y,IMG_H-Math.max(s.vh,s.cellH||0)); });   // a widget wider than the screen keeps its position
-  if (cfx.plate !== 'off' && !cfxOff) drawBackground();     // the dim / plate sits under the widgets, so it follows them
   buildWidgetDOM(); updateWidgetTable();
 }
 function drawGlyphs(){
@@ -1885,7 +1882,7 @@ function buildPatchedBinCore() {
   if (!templateBytes) throw new Error('Load a template first.');
   let patched = new Uint8Array(templateBytes); // copy
 
-  const FXR = bgRender();      // Clarity: contrast / colour / sharpen / dim or plate / dither, already quantised to RGB565
+  const FXR = bgRender();      // Clarity: contrast / colour / sharpen / dither, already quantised to RGB565
   if (FXR) {
     const raw = bgBytes(FXR.w565), off = imageOffsetCached;
     patched.set(raw, off);
@@ -2303,7 +2300,7 @@ document.querySelectorAll('#fit-chips button').forEach(b => b.addEventListener('
 }));
 
 // ============================================================================
-// Clarity. Digit edges and shadow are baked into the digit pictures; dim / plate and the picture clean-up
+// Clarity. Digit edges and shadow are baked into the digit pictures; the picture clean-up
 // (contrast, colour, sharpen, dither) are baked into the background. Everything is OFF by default, so an
 // untouched face exports byte for byte as before. All of it runs as one stage AFTER rasterising and BEFORE the
 // RGB565 quantise + RLE encode, so it works with outlines and the tilted pair too.
@@ -2311,7 +2308,7 @@ document.querySelectorAll('#fit-chips button').forEach(b => b.addEventListener('
 // an opaque colour computed against the picture behind it; the background is a fixed-size raw image, so
 // everything done to it is free in bytes, while every extra shade in a digit picture costs RLE bytes.
 // ============================================================================
-const cfxBgOn = () => !cfxOff && (cfx.plate !== 'off' || !!cfx.contrast || !!cfx.sat || !!cfx.sharp || cfx.dither);
+const cfxBgOn = () => !cfxOff && (!!cfx.contrast || !!cfx.sat || !!cfx.sharp || cfx.dither);
 const cfxDigOn = () => !cfxOff && (cfx.edge === 'matched' || cfx.shadow !== 'off');
 const cfxAny = () => cfxBgOn() || cfxDigOn();
 
@@ -2407,7 +2404,7 @@ function shadowPx(R, g, E, flat) {
   return { ...R, W: CW, H: CH, px };
 }
 
-// ---- background: contrast / colour / sharpen, dim or plate behind the widgets, then quantise (optionally dithered) ----
+// ---- background: contrast / colour / sharpen, then quantise (optionally dithered) ----
 function widgetBoxes() {   // the visible widgets the effects apply to
   const out = []; WIDGET_DEFS.forEach((w, i) => { const s = widgetState[w.key], sid = wset[w.key]; if (!s || !s.visible || !sid) return; if (cfx.scope === 'time' && i > 1) return;
     out.push({ x: s.x, y: s.y, w: s.vw || s.w || 20, h: s.vh || s.h || 20, color: sets[sid].color, i }); });
@@ -2448,20 +2445,6 @@ function processBg(base) {
       let d = Lm[i] - bl; d = d > 0 ? Math.max(0, d - 1.2) : Math.min(0, d + 1.2); d *= amt;
       f[i * 3] = cl(f[i * 3] + d); f[i * 3 + 1] = cl(f[i * 3 + 1] + d); f[i * 3 + 2] = cl(f[i * 3 + 2] + d); }
   }
-  if (cfx.plate !== 'off') {   // a quiet backdrop behind each widget, in the opposite tone to its digits
-    const dim = cfx.plate === 'dim', op = cfx.pStr / 100 * (dim ? 0.9 : 1), pad = dim ? 6 : 4, F = dim ? 14 : 0, rad = dim ? 10 : 7;
-    for (const b of widgetBoxes()) {
-      const tone = outlineColourFor(b.color, 'auto') === '#000000' ? [8, 7, 13] : [248, 247, 252];
-      const cx = b.x + b.w / 2, cy = b.y + b.h / 2, hx = b.w / 2 + pad, hy = b.h / 2 + pad;
-      const x0 = Math.max(0, Math.floor(b.x - pad - F - 2)), x1 = Math.min(W, Math.ceil(b.x + b.w + pad + F + 2)), y0 = Math.max(0, Math.floor(b.y - pad - F - 2)), y1 = Math.min(H, Math.ceil(b.y + b.h + pad + F + 2));
-      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
-        const qx = Math.abs(x + 0.5 - cx) - (hx - rad), qy = Math.abs(y + 0.5 - cy) - (hy - rad);
-        const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad;
-        let m; if (dim) { const u = Math.max(0, Math.min(1, (d + 4) / (F + 4))); m = 1 - u * u * (3 - 2 * u); } else m = Math.max(0, Math.min(1, 0.5 - d));
-        if (m <= 0) continue; const t = m * op, i = (y * W + x) * 3;
-        f[i] += (tone[0] - f[i]) * t; f[i + 1] += (tone[1] - f[i + 1]) * t; f[i + 2] += (tone[2] - f[i + 2]) * t; }
-    }
-  }
   const w565 = new Uint16Array(N), rgba = new Uint8ClampedArray(N * 4), q = [0, 0, 0], LV = [31, 63, 31];
   for (let y = 0; y < H; y++) {
     const dir = cfx.dither && (y & 1) ? -1 : 1;
@@ -2481,9 +2464,6 @@ function processBg(base) {
 }
 function bgRender() { return cfxBgOn() ? processBg(bgBaseCanvas()) : null; }
 function bgBytes(w565) { const o = new Uint8Array(w565.length * 2); for (let i = 0; i < w565.length; i++) { o[i * 2] = w565[i] >> 8; o[i * 2 + 1] = w565[i] & 255; } return o; }
-let _cfxBgRaf = 0;
-function cfxBgSoon() { if (_cfxBgRaf) return; _cfxBgRaf = requestAnimationFrame(() => { _cfxBgRaf = 0; drawBackground(); }); }
-
 // ---- Auto: look at the raw picture under the widgets and pick what it needs ----
 function autoMetrics() {
   if (!bgBase) return null; let minS = 99, busy = 0, n = 0;
@@ -2497,10 +2477,10 @@ function autoMetrics() {
   return n ? { minS, busy } : null;
 }
 function autoPick(m) {
-  const o = { edge: cfx.edge === 'matched' ? (m.busy > 40 ? 'classic' : 'matched') : (m.busy < 28 ? 'matched' : 'classic'), shadow: 'off', sDist: 2, sStr: 60, plate: 'off', pStr: 30 };
+  const o = { edge: cfx.edge === 'matched' ? (m.busy > 40 ? 'classic' : 'matched') : (m.busy < 28 ? 'matched' : 'classic'), shadow: 'off', sDist: 2, sStr: 60 };
   if (m.minS < 7) { o.shadow = 'crisp'; o.sDist = 1; o.sStr = 50; }
-  if (m.minS < 4.5) { o.shadow = 'soft'; o.sDist = 2; o.sStr = 70; o.plate = 'dim'; o.pStr = 25; }
-  if (m.minS < 3) { o.sStr = 80; o.pStr = 40; }
+  if (m.minS < 4.5) { o.shadow = 'soft'; o.sDist = 2; o.sStr = 70; }
+  if (m.minS < 3) o.sStr = 85;
   o.sharp = photoImg ? 25 : 0; o.dither = !!photoImg;
   return o;
 }
@@ -2515,12 +2495,12 @@ function runAuto(force) {
 }
 function autoSummary() {
   const p = []; if (cfx.edge === 'matched') p.push('matched edges'); if (cfx.shadow !== 'off') p.push(cfx.shadow + ' shadow');
-  if (cfx.plate !== 'off') p.push(cfx.plate + ' behind the digits'); if (cfx.sharp) p.push('light sharpening'); if (cfx.dither) p.push('dither');
+  if (cfx.sharp) p.push('light sharpening'); if (cfx.dither) p.push('dither');
   return p.length ? 'Auto chose ' + p.join(', ') + '.' : 'Auto found nothing that needs fixing here.';
 }
 
 // ---- the Clarity view ----
-function fmtCfx(k, v) { return k === 'sDist' ? v + ' px' : (k === 'sStr' || k === 'pStr' || k === 'sharp') ? v + '%' : (v > 0 ? '+' : '') + v; }
+function fmtCfx(k, v) { return k === 'sDist' ? v + ' px' : (k === 'sStr' || k === 'sharp') ? v + '%' : (v > 0 ? '+' : '') + v; }
 function cellSpread() {   // how different is the picture behind Hours and Minutes? (their digit pictures are shared, so colours are averaged)
   if (!bgPx || !(cfx.edge === 'matched' || cfx.shadow !== 'off') || !cfxDigOn()) return 0; let worst = 0;
   for (const [sid] of Object.entries(sets)) { const s = sets[sid]; if (!timeSet(sid)) continue; const pls = placementsOf(sid), P = getPx(s); if (P.tilt) continue;
@@ -2537,7 +2517,7 @@ function syncClarityUI() {
   root.querySelectorAll('.chips[data-fx]').forEach(c => c.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(cfx[c.dataset.fx]) === b.dataset.v)));
   root.querySelectorAll('input[data-k]').forEach(i => { if (document.activeElement !== i) i.value = cfx[i.dataset.k]; const o = i.parentElement.querySelector('.sv'); if (o) o.textContent = fmtCfx(i.dataset.k, cfx[i.dataset.k]); });
   $('cl-auto').checked = cfx.auto; $('cl-dither').checked = cfx.dither;
-  $('r-sdist').hidden = $('r-sstr').hidden = cfx.shadow === 'off'; $('r-pstr').hidden = cfx.plate === 'off';
+  $('r-sdist').hidden = $('r-sstr').hidden = cfx.shadow === 'off';
   $('h-edge').textContent = cfx.edge === 'matched' ? 'Edge pixels blend into the picture behind them.' : 'Edge pixels fade to black.';
   const sp = cellSpread(); $('h-spread').hidden = sp < 40;
   const au = $('cl-auto-sum'); au.hidden = !cfx.auto; au.textContent = autoSummary();
@@ -3071,9 +3051,11 @@ function finishSendRun(end) {
 function showFailure(f) {
   shownFailure = f;
   const box = $('send-fail'); if (!box) return;
-  box.hidden = !f;
-  box.innerHTML = f ? `<b>${esc(f.title)}</b><small>${esc(f.face)} · ${esc(f.at)}</small>` + f.lines.map(l => `<p>${esc(l)}</p>`).join('') : '';
+  box.hidden = !f || !!f.dismissed;
+  box.innerHTML = f ? `<button type="button" class="sfx" id="send-fail-x" aria-label="Dismiss"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button><b>${esc(f.title)}</b><small>${esc(f.face)} · ${esc(f.at)}</small>` + f.lines.map(l => `<p>${esc(l)}</p>`).join('') : '';
 }
+
+$('send-fail').addEventListener('click', e => { if (!e.target.closest('#send-fail-x') || !shownFailure) return; const f = { ...shownFailure, dismissed: true }; store.set('lastFailure', f); showFailure(f); });   // keeps it for the saved report, just hides the box
 
 // ---- the report -------------------------------------------------------------
 function sendReport(run) {
