@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.util.Base64
+import android.util.Log
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -61,6 +62,7 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        recordCrashes()
         link = WatchLink(this, this)
         web = WebView(this)
         web.setBackgroundColor(0xFF0D0B14.toInt())   // no white flash while the page loads
@@ -125,6 +127,18 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
 
         @JavascriptInterface fun pageReady() { status("idle", "Not connected.") }
 
+        /** Phone and app versions, for the top of a send report. */
+        @JavascriptInterface fun getDeviceInfo(): String {
+            val version = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { null }
+            return "app ${version ?: "?"}, Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), " +
+                "${Build.MANUFACTURER} ${Build.MODEL}, watch $savedMac"
+        }
+
+        /** The stack trace of the last crash (once), or "". */
+        @JavascriptInterface fun takeCrashReport(): String = try {
+            if (crashFile.exists()) crashFile.readText().also { crashFile.delete() } else ""
+        } catch (e: Exception) { "" }
+
         @JavascriptInterface fun listTemplates(): String {
             val arr = JSONArray()
             val bundled = (assets.list("templates") ?: emptyArray()).filter { it.endsWith(".bin", true) }.sorted()
@@ -141,19 +155,19 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
                 val f = File(userTemplateDir, name)
                 val bytes = if (f.exists()) f.readBytes() else assets.open("templates/$name").use { it.readBytes() }
                 Base64.encodeToString(bytes, Base64.NO_WRAP)
-            } catch (e: Exception) { "" }
+            } catch (e: Exception) { report("Could not read face $name", e); "" }
         }
 
         @JavascriptInterface fun saveTemplate(name: String, b64: String): Boolean {
             if (!validName(name)) return false
             return try { File(userTemplateDir, name).writeBytes(Base64.decode(b64, Base64.DEFAULT)); true }
-            catch (e: Exception) { false }
+            catch (e: Exception) { report("Could not save face $name", e); false }
         }
 
         @JavascriptInterface fun saveFile(name: String, b64: String) {
-            val bytes = Base64.decode(b64, Base64.DEFAULT)
             val safe = name.replace(Regex("[^A-Za-z0-9._-]"), "_")
             try {
+                val bytes = Base64.decode(b64, Base64.DEFAULT)
                 val cv = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, safe)
                     put(MediaStore.Downloads.MIME_TYPE, if (safe.endsWith(".txt")) "text/plain" else "application/octet-stream")
@@ -162,7 +176,7 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
                 val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv)!!
                 contentResolver.openOutputStream(uri)!!.use { it.write(bytes) }
                 log("Saved Download/FS1/$safe", "ok"); toast("Saved to Downloads/FS1/$safe")
-            } catch (e: Exception) { log("Save failed: ${e.message}", "err") }
+            } catch (e: Exception) { report("Save failed", e) }
         }
 
         /** The address the app will connect to (saved choice, or the built-in default). */
@@ -189,18 +203,22 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
         /** Removes a face the user kept. Bundled faces cannot be removed. */
         @JavascriptInterface fun deleteTemplate(name: String): Boolean {
             if (!validName(name)) return false
-            return try { File(userTemplateDir, name).delete() } catch (e: Exception) { false }
+            return try { File(userTemplateDir, name).delete() } catch (e: Exception) { report("Could not remove $name", e); false }
         }
 
-        @JavascriptInterface fun disconnectWatch() = runOnUiThread { link.close() }
+        @JavascriptInterface fun disconnectWatch() = runOnUiThread { link.close(); status("idle", "Not connected.") }
 
         @JavascriptInterface fun sendToWatch(lines: String) {
             val blocks = try { parseBlocks(lines) } catch (e: Exception) {
-                log("Bad write list: ${e.message}", "err"); status("error", "Bad write list."); return
+                report("Bad write list", e); status("error", "Bad write list: ${e.message}"); return
             }
             runOnUiThread {
                 if (link.isReady) link.send(blocks)
-                else if (link.isConnected) toast("Watch is busy.")
+                else if (link.isConnected) {
+                    toast("Watch is busy.")
+                    event(JSONObject().put("t", "end").put("ok", false).put("stage", "busy")
+                        .put("msg", "The watch link was busy, so nothing was sent.").toString())
+                }
                 else {
                     pendingSend = blocks
                     withBlePermissions {
@@ -209,6 +227,28 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
                     }
                 }
             }
+        }
+    }
+
+    private fun report(what: String, e: Exception) {
+        Log.e(WatchLink.TAG, what, e)
+        log("$what: ${e.javaClass.simpleName}: ${e.message}", "err")
+    }
+
+    private val crashFile get() = File(filesDir, "last_crash.txt")
+
+    /** Keeps the stack trace of an app crash so the next launch can show it in the activity log. */
+    private fun recordCrashes() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        if (previous is CrashRecorder) return
+        Thread.setDefaultUncaughtExceptionHandler(CrashRecorder(crashFile, previous))
+    }
+
+    private class CrashRecorder(val file: File, val next: Thread.UncaughtExceptionHandler?) : Thread.UncaughtExceptionHandler {
+        override fun uncaughtException(t: Thread, e: Throwable) {
+            try { file.writeText("${java.util.Date()} on thread ${t.name}\n" + Log.getStackTraceString(e).take(4000)) }
+            catch (_: Exception) {}
+            next?.uncaughtException(t, e)
         }
     }
 
@@ -264,6 +304,7 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
     // ------------------------------------------------------------------ WatchLink.Listener (Kotlin -> page)
     override fun log(msg: String, cls: String) = js("fs1.onLog(${JSONObject.quote(msg)},${JSONObject.quote(cls)})")
     override fun progress(done: Int, total: Int) = js("fs1.onProgress($done,$total)")
+    override fun event(json: String) = js("fs1.onSendEvent(${JSONObject.quote(json)})")
     override fun status(state: String, text: String) {
         js("fs1.onStatus(${JSONObject.quote(state)},${JSONObject.quote(text)})")
         runOnUiThread {
@@ -277,6 +318,9 @@ class MainActivity : AppCompatActivity(), WatchLink.Listener {
         if (p != null) runOnUiThread { link.send(p) }
     }
 
-    private fun js(code: String) = runOnUiThread { web.evaluateJavascript("try{$code}catch(e){}", null) }
+    // A failure inside the page is shown in the activity log instead of being swallowed.
+    private fun js(code: String) = runOnUiThread {
+        web.evaluateJavascript("try{$code}catch(e){console.error(e);try{fs1.onLog('App error: '+e,'err')}catch(_){}}", null)
+    }
     private fun toast(m: String) = runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_SHORT).show() }
 }
