@@ -393,6 +393,34 @@
   .fopt.on{background:var(--raised-2);border-color:var(--line-2)}
   .fopt.on::after{content:'';position:absolute;top:10px;right:10px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
   #font-custom{width:100%}
+
+  /* ---- image tab: Photo | Clarity ---- */
+  .tools[data-tab=photo] .pane{overflow:hidden;padding:12px 16px 0}
+  .iseg{flex:none}
+  .iview{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;padding:16px 0 24px}
+  .iview.cl{overflow:hidden;padding:0}
+  .tools[data-tab=photo][data-view=clarity]{height:clamp(300px,44dvh,400px)}
+  @media (orientation:landscape) and (max-height:540px){.tools[data-tab=photo][data-view=clarity]{height:auto}}
+  .clhead{flex:none;display:flex;align-items:center;gap:12px;min-height:52px;padding:0;border-bottom:1px solid var(--line)}
+  .clhead>span:first-child{flex:1;font-size:15px;font-weight:500}
+  .clsize{font:400 12px/16px var(--mono);color:var(--text-2);white-space:nowrap}
+  .clsize.warn{color:var(--warn)}
+  .clbody{flex:1;min-height:0;overflow-y:auto;padding:12px 0 24px}
+  .clbody .hint{margin:0 0 4px}
+  .clbody .note{margin:4px 0 0}
+  .clbody .sec{margin:24px 0 0}
+  .fxrow{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+  .fxl{font-size:12px;line-height:16px;color:var(--muted)}
+  .fxrow .hint{margin:0}
+  .clbody .sprow{margin-top:4px}
+  .clbody .sw{margin-top:8px}
+  #cl-reset{margin-top:24px}
+  .cmpchip{position:absolute;bottom:10px;right:10px;z-index:12;height:28px;padding:0 10px;border-radius:8px;font:500 12px var(--mono);
+    background:rgba(8,7,13,.86);border-color:var(--line-2);color:var(--text);touch-action:none;-webkit-user-select:none;user-select:none}
+  .cmpchip.hold{background:var(--text);border-color:transparent;color:var(--bg)}
+  /* judging clarity: the widget outlines would sit on top of the digits, so they step aside */
+  body.fx-view .widget{border-color:transparent;box-shadow:none;pointer-events:none}
+  body.fx-view .widget::before,body.fx-view .widget::after{display:none}
 </style>
 </head>
 <body>
@@ -434,6 +462,7 @@
           </div>
           <div class="coordread" id="coordread"></div>
           <button type="button" class="zoomchip" id="zoom-chip" hidden>1.0×</button>
+          <button type="button" class="cmpchip" id="fx-compare" hidden aria-label="Hold to see the face before clarity effects">Before</button>
           <div class="empty"><div>No face open</div><button type="button" class="primary" id="empty-btn">Choose a face</button></div>
         </div>
         </div>
@@ -457,6 +486,11 @@
         <div class="pane on" id="pane-style"><div id="gtable"></div><div class="tile hgt"><span class="tl">Height</span><div id="hbox"></div></div><datalist id="fontlist"><option value="Arial"><option value="Impact"><option value="Georgia"><option value="Courier New"><option value="Verdana"><option value="Trebuchet MS"><option value="Times New Roman"><option value="Comic Sans MS"><option value="Arial Black"><option value="monospace"></datalist></div>
 
         <div class="pane" id="pane-photo">
+          <div class="chips iseg" id="img-seg">
+            <button type="button" class="on" data-iv="photo">Photo</button>
+            <button type="button" data-iv="clarity">Clarity</button>
+          </div>
+          <div class="iview" id="iv-photo">
           <div class="pdock nophoto" id="pdock">
             <button type="button" class="pbig primary" id="p-big">Choose a photo</button>
             <div class="chips" id="fit-chips">
@@ -481,6 +515,39 @@
             <div class="filestat empty" id="stat-photo"></div>
             <button type="button" class="linkbtn" id="p-remove">Remove photo</button>
           </div>
+          </div>
+          <div class="iview cl" id="iv-clarity" hidden>
+            <label class="clhead"><span>Auto</span><span class="clsize" id="cl-size"></span><span class="sw" style="min-height:0;padding:0"><input type="checkbox" id="cl-auto" aria-label="Auto"></span></label>
+            <div class="clbody" id="clbody">
+              <p class="hint">Hold Before on the preview to compare. Pinch the preview to check edges up close.</p>
+              <p class="note" id="cl-auto-sum" hidden></p>
+              <p class="note warn" id="cl-warn" hidden></p>
+              <div class="fxrow"><span class="fxl">Apply to</span>
+                <div class="chips" data-fx="scope"><button type="button" data-v="time">Time only</button><button type="button" data-v="all">All widgets</button></div></div>
+
+              <div class="sec">Digits</div>
+              <div class="fxrow"><span class="fxl">Edges</span>
+                <div class="chips" data-fx="edge"><button type="button" data-v="classic">Classic</button><button type="button" data-v="matched">Matched</button></div>
+                <p class="hint" id="h-edge"></p>
+                <p class="note warn" id="h-spread" hidden>Hours and Minutes sit on different backgrounds, so matched colours are averaged.</p></div>
+              <div class="fxrow"><span class="fxl">Shadow</span>
+                <div class="chips" data-fx="shadow"><button type="button" data-v="off">Off</button><button type="button" data-v="crisp">Crisp</button><button type="button" data-v="soft">Soft</button></div></div>
+              <div class="sprow" id="r-sdist"><span class="lbl">Distance</span><input type="range" data-k="sDist" min="1" max="3" step="1" aria-label="Shadow distance"><span class="sv"></span></div>
+              <div class="sprow" id="r-sstr"><span class="lbl">Strength</span><input type="range" data-k="sStr" min="20" max="100" step="5" aria-label="Shadow strength"><span class="sv"></span></div>
+
+              <div class="sec">Behind the digits</div>
+              <div class="fxrow">
+                <div class="chips" data-fx="plate"><button type="button" data-v="off">Off</button><button type="button" data-v="dim">Dim</button><button type="button" data-v="plate">Plate</button></div></div>
+              <div class="sprow" id="r-pstr"><span class="lbl">Strength</span><input type="range" data-k="pStr" min="10" max="80" step="5" aria-label="Backdrop strength"><span class="sv"></span></div>
+
+              <div class="sec">Picture</div>
+              <div class="sprow"><span class="lbl">Contrast</span><input type="range" data-k="contrast" min="-50" max="50" step="5" aria-label="Contrast"><span class="sv"></span></div>
+              <div class="sprow"><span class="lbl">Colour</span><input type="range" data-k="sat" min="-100" max="100" step="5" aria-label="Colour"><span class="sv"></span></div>
+              <div class="sprow"><span class="lbl">Sharpen</span><input type="range" data-k="sharp" min="0" max="100" step="5" aria-label="Sharpen"><span class="sv"></span></div>
+              <label class="sw"><span>Dither<small>Smooths banding in skies and gradients</small></span><input type="checkbox" id="cl-dither"></label>
+              <button type="button" class="smallbtn wide" id="cl-reset">Reset clarity</button>
+            </div>
+          </div>
         </div>
 
         <div class="pane" id="pane-faces">
@@ -496,7 +563,7 @@
 
       <nav class="tabbar" id="tabbar">
         <button class="tab on" type="button" data-tab="style"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg></span>Style</button>
-        <button class="tab" type="button" data-tab="photo"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span>Photo</button>
+        <button class="tab" type="button" data-tab="photo"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg></span>Image</button>
         <button class="tab" type="button" data-tab="faces"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><path d="M12 10v2l1 1"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.64h2.72a2 2 0 0 0 2-1.64l.8-4"/></svg></span>Faces</button>
       </nav>
     </div>
@@ -628,6 +695,9 @@ const HIDE_X = 250, HIDE_Y = 300;
 // ============================================================================
 let templateBytes = null;   // Uint8Array of the loaded template, untouched
 let photoImg = null;        // HTMLImageElement
+// Clarity state (see the Clarity block further down). Everything is off by default.
+const CFX_DEFAULT = { auto: false, edge: 'classic', shadow: 'off', sDist: 2, sStr: 60, scope: 'all', plate: 'off', pStr: 30, contrast: 0, sat: 0, sharp: 0, dither: false };
+let cfx = { ...CFX_DEFAULT }, cfxOff = false, cfxDrag = 0, cfxDragSeq = 0, bgPx = null, bgBase = null, bgSigVal = 0, imgView = 'photo';
 let widgetState = {};       // key -> {x,y,w,h}
 let imageOffsetCached = null;
 
@@ -782,6 +852,13 @@ function imageOffset(face) {
 const photoView = { z: 1, x: 0, y: 0, rot: 0, flip: false };
 function resetPhotoView() { photoView.z = 1; photoView.x = 0; photoView.y = 0; photoView.rot = 0; photoView.flip = false; if (typeof updatePhotoDock === 'function') updatePhotoDock(); }
 
+function mipOf(img, m) {   // the image halved m times, cached on the image
+  if (!m) return img; const L = img.__mips || (img.__mips = []);
+  for (let k = L.length; k < m; k++) { const prev = k ? L[k - 1] : img, c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(prev.width / 2)); c.height = Math.max(1, Math.ceil(prev.height / 2));
+    const x = c.getContext('2d'); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(prev, 0, 0, c.width, c.height); L.push(c); }
+  return L[m - 1];
+}
 function fitImageToCanvas(img, w, h, mode) {
   if (!['cover', 'contain', 'stretch'].includes(mode)) throw new Error('unknown fit mode ' + mode);
   const out = document.createElement('canvas');
@@ -802,8 +879,10 @@ function fitImageToCanvas(img, w, h, mode) {
   ctx.translate(w / 2 + photoView.x, h / 2 + photoView.y);
   if (photoView.flip) ctx.scale(-1, 1);
   ctx.rotate(photoView.rot * Math.PI / 2);
-  ctx.scale(lx, ly);
-  ctx.drawImage(img, -img.width / 2, -img.height / 2);
+  // big reductions go through a chain of exact halvings first (a box filter), so fine detail is averaged instead of skipped
+  const big = Math.max(Math.abs(lx), Math.abs(ly)), mip = big < 0.5 ? Math.min(6, Math.floor(Math.log2(1 / big))) : 0, src = mipOf(img, mip);
+  ctx.scale(lx * img.width / src.width, ly * img.height / src.height);
+  ctx.drawImage(src, -src.width / 2, -src.height / 2);
   ctx.restore();
   return out;
 }
@@ -878,6 +957,7 @@ async function loadTemplate(name, bytes) {
   try {
     templateBytes = bytes; openedBytes = bytes; openedName = name;
     photoImg = null; resetPhotoView(); setStat('stat-photo', '', 'empty'); updatePhotoDock();
+    cfx = { ...CFX_DEFAULT }; cfxOff = false; cfxDrag = 0;
     if (typeof setFaceName === 'function') setFaceName(name);
     log(`Loaded ${name}: ${templateBytes.length} bytes.`);
 
@@ -911,6 +991,7 @@ async function loadTemplate(name, bytes) {
     refreshAll();
     drawBackground();
     if (typeof resetView === 'function') { resetView(); hintZoom(); }
+    if (typeof syncClarityUI === 'function') syncClarityUI();
     return true;
   } catch (err) {
     setStat('stat-template', 'Error: ' + err.message, 'err');
@@ -949,32 +1030,16 @@ document.getElementById('f-photo').addEventListener('change', async (e) => {
 document.getElementById('sel-fit').addEventListener('change', () => { resetPhotoView(); drawBackground(); });
 
 function drawBackground() {
-  const canvas = document.getElementById('bgCanvas');
-  const ctx = canvas.getContext('2d');
+  const canvas = document.getElementById('bgCanvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const base = bgBaseCanvas();
   ctx.clearRect(0, 0, IMG_W, IMG_H);
-
-  if (photoImg) {
-    const mode = document.getElementById('sel-fit').value;
-    const fitted = fitImageToCanvas(photoImg, IMG_W, IMG_H, mode);
-    ctx.drawImage(fitted, 0, 0);
-  } else if (templateBytes) {
-    // show the template's own background image as a placeholder
-    const off = imageOffsetCached;
-    const imgData = ctx.createImageData(IMG_W, IMG_H);
-    for (let p = 0, o = off; p < IMG_W * IMG_H; p++, o += 2) {
-      const val = (templateBytes[o] << 8) | templateBytes[o + 1];
-      const r = (val >> 11) & 0x1F, g = (val >> 5) & 0x3F, b = val & 0x1F;
-      imgData.data[p*4+0] = (r * 255 / 31) | 0;
-      imgData.data[p*4+1] = (g * 255 / 63) | 0;
-      imgData.data[p*4+2] = (b * 255 / 31) | 0;
-      imgData.data[p*4+3] = 255;
-    }
-    ctx.putImageData(imgData, 0, 0);
-  } else {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, IMG_W, IMG_H);
-  }
+  bgBase = base.getContext('2d').getImageData(0, 0, IMG_W, IMG_H).data;     // the picture as it is, before any clarity effect
+  if (cfxBgOn()) { const R = processBg(base); ctx.putImageData(new ImageData(R.rgba, IMG_W, IMG_H), 0, 0); bgPx = R.rgba; }
+  else { ctx.drawImage(base, 0, 0); bgPx = bgBase; }
+  let h = 17; const u = new Uint32Array(bgPx.buffer, bgPx.byteOffset, bgPx.length >> 2); for (let i = 0; i < u.length; i += 13) h = (Math.imul(h, 31) + u[i]) | 0; bgSigVal = h;
   bgVersion = (typeof bgVersion === 'number' ? bgVersion : 0) + 1;
   if (typeof scheduleSuggest === 'function') scheduleSuggest();
+  if (cfx.auto) scheduleAuto();
 }
 
 // ============================================================================
@@ -1019,9 +1084,9 @@ function buildWidgetDOM() {
 }
 
 function attachDrag(el, wdef) {
-  let dragging = false, myG = 0, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+  let dragging = false, moved = false, myG = 0, startX = 0, startY = 0, origLeft = 0, origTop = 0;
   el.addEventListener('pointerdown', (e) => {
-    dragging = true; myG = gestureId; selectKey(wdef.key);
+    dragging = true; moved = false; myG = gestureId; selectKey(wdef.key); cfxDrag = cfxDigOn() ? ++cfxDragSeq : 0;   // digit pictures keep their look while dragging; they are redone on release
     startX = e.clientX; startY = e.clientY;
     origLeft = parseFloat(el.style.left); origTop = parseFloat(el.style.top);
     el.setPointerCapture(e.pointerId);
@@ -1039,11 +1104,12 @@ function attachDrag(el, wdef) {
     showGuides(sn);
     s.x = Math.round(nx); s.y = Math.round(ny);
     el.style.left = (s.x * CANVAS_SCALE) + 'px'; el.style.top = (s.y * CANVAS_SCALE) + 'px';
+    moved = true; if (cfx.plate !== 'off' && !cfxOff) cfxBgSoon();
     drawGlyphs();
     coordread.textContent = `${wdef.label}: x=${s.x} y=${s.y}`;
     updateWidgetTable(); updateFsDock();
   });
-  const end = (e) => { dragging = false; hideGuides(); coordread.textContent = ''; if (typeof scheduleSuggest === 'function') scheduleSuggest(); try{el.releasePointerCapture(e.pointerId);}catch(_){} };
+  const end = (e) => { const was = dragging && moved && (cfxAny() || cfx.auto); dragging = false; cfxDrag = 0; hideGuides(); coordread.textContent = ''; if (typeof scheduleSuggest === 'function') scheduleSuggest(); try{el.releasePointerCapture(e.pointerId);}catch(_){} if (was) { drawBackground(); refreshAll(); if (cfx.auto) scheduleAuto(); } };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
 }
@@ -1186,12 +1252,18 @@ function decodePx(d,im){ const out=new Uint16Array(im.W*im.H); let o=0;
   return out; }
 function tintPx(px,g,hex){ const N=hex2rgb(hex), lM=lum(unpack565(g.main));
   return px.map(v=>{ if(v===g.key) return v; const t=lum(unpack565(v))/lM; const nv=pack565(N.map(x=>x*t)); return nv===g.key?nv^1:nv; }); }
-function scalePx(px,g,W,H){
+function scalePx(px,g,W,H,E){
   const a=document.createElement('canvas'); a.width=g.W; a.height=g.H; const ax=a.getContext('2d'), id=ax.createImageData(g.W,g.H);
   px.forEach((v,k)=>{ const c=unpack565(v); id.data.set(v===g.key?[0,0,0,0]:[c[0],c[1],c[2],255],k*4); }); ax.putImageData(id,0,0);
   const b=document.createElement('canvas'); b.width=W; b.height=H; const bx=b.getContext('2d',{willReadFrequently:true});
   bx.imageSmoothingQuality='high'; bx.drawImage(a,0,0,W,H);
   const d=bx.getImageData(0,0,W,H).data, out=new Uint16Array(W*H);
+  if(E&&E.edge){   // matched edges: keep the partly covered pixels and blend them with the picture behind
+    const bi=E.bg(W,H,true,W+E.gr);
+    for(let i=0;i<W*H;i++){ const a=d[i*4+3]; if(a<26){ out[i]=g.key; continue; } const m=a/255;
+      const br=bi.map?bi.map[i*3]:bi.flat[0], bg2=bi.map?bi.map[i*3+1]:bi.flat[1], bb=bi.map?bi.map[i*3+2]:bi.flat[2];
+      const v=pack565([br+(d[i*4]-br)*m, bg2+(d[i*4+1]-bg2)*m, bb+(d[i*4+2]-bb)*m]); out[i]=v===g.key?v^1:v; }
+    return out; }
   for(let i=0;i<W*H;i++){ if(d[i*4+3]<128){ out[i]=g.key; continue; } const v=pack565([d[i*4],d[i*4+1],d[i*4+2]]); out[i]=v===g.key?v^1:v; }
   return out; }
 
@@ -1226,6 +1298,7 @@ function fontReady(f) {   // lets the cache notice when a lazily loaded font arr
 function qAlpha(m) { return m >= 0.75 ? 1 : m >= 0.4 ? 0.55 : 0.25; }
 function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
   pad = pad || 0; opt = opt || {};
+  const fxo = opt.fx || null, gr = fxo ? fxo.gr : 0;   // fxo: Clarity effects (edge blending / shadow); gr: room the shadow needs
   const rigid = !!opt.rigid, ol = opt.outline || null, oW = ol ? ol.o : 0;   // rigid: turn each digit cell as a whole; outline: {hex, o}   // pad > 0 is only used by tests: draws into a larger canvas so clipping can be measured
   const texts = groupTexts(g) || [...'0123456789./-:'].slice(0, g.imgs.length), isNum = g.kind === 4, fg = hex2rgb(colorHex);
   const deg = (((rot || 0) % 360) + 360) % 360, turn = deg !== 0, rotated = turn && !rigid, rad = deg * Math.PI / 180;
@@ -1284,8 +1357,10 @@ function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
     // digits sit in a row, so keep the space the font leaves between them (it shrinks as the digits turn on their side)
     if (isNum) CW += Math.max(2, Math.round(Math.max(0, W - (maxW * k + te)) * cs));
   }
-  const big = rotated || (rigid && turn), rc = big ? document.createElement('canvas') : c;
-  if (big) { rc.width = CW + 2 * pad; rc.height = CH + 2 * pad; }
+  const big = rotated || (rigid && turn);
+  if (big) { CW += 2 * gr; CH += 2 * gr; } else { CW += gr; CH += gr; }   // a shadow needs room down and to the right
+  const rc = big ? document.createElement('canvas') : c;
+  if (big) { rc.width = CW + 2 * pad; rc.height = CH + 2 * pad; } else if (gr) { c.width = CW + 2 * pad; c.height = CH + 2 * pad; }
   const rx = big ? rc.getContext('2d', { willReadFrequently: true }) : x;
   rx.textAlign = 'center';
   let base;
@@ -1312,7 +1387,9 @@ function glyphPixels(g, font, colorHex, W, H, rot, pad, opt) {
     if (ol) { rx.strokeStyle = ol.hex; rx.lineWidth = te; rx.strokeText(ch, gx, by); rx.strokeStyle = colorHex; rx.lineWidth = t; }
     if (t > 0) rx.strokeText(ch, gx, by);
     rx.fillText(ch, gx, by); rx.restore();
-    const a2 = rx.getImageData(0, 0, PW, PH).data, px = new Uint16Array(PW * PH);
+    const a2 = rx.getImageData(0, 0, PW, PH).data;
+    if (fxo) return cfxConvert(a2, PW, PH, g, fxo, ol, fg, gain, !!opt.qa, big || !!opt.flatBg);
+    const px = new Uint16Array(PW * PH);
     for (let i2 = 0; i2 < PW * PH; i2++) { const al = a2[i2 * 4 + 3]; let v = g.key;
       if (al >= 64) { let m = Math.min(1, al * gain / 255); if (opt.qa) m = qAlpha(m);
         v = ol ? pack565([a2[i2 * 4] * m, a2[i2 * 4 + 1] * m, a2[i2 * 4 + 2] * m]) : pack565(fg.map(f => f * m)); if (v === g.key) v ^= 1; } px[i2] = v; }
@@ -1438,17 +1515,17 @@ function initSets(){
   groups=buildGroups(templateBytes); sets={}; wset={};
   for(const g of Object.values(groups)) g.px=g.imgs.map(im=>decodePx(templateBytes,im));
   for(const w of WIDGET_DEFS){ const idx=templateBytes[w.base+0x18], g=groups[idx]; if(!g) continue;
-    wset[w.key]=String(idx); if(!sets[idx]) sets[idx]={idx,color:g.orig,font:'',H:g.H,rot:0}; }
+    wset[w.key]=String(idx); if(!sets[idx]) sets[idx]={idx,color:g.orig,font:'',H:g.H,rot:0,_sid:String(idx)}; }
   markPairs();
 }
 function setPixelsFlat(s){
-  const g=groups[s.idx], H=s.H, W=Math.max(1,Math.round(g.W*H/g.H)), rot=(((s.rot||0)%360)+360)%360, ol=outlineSpec(s);
-  if(s.font){ const px=glyphPixels(g,s.font,s.color,W,H,rot,0,{outline:ol}); return {W:px.W||W,H:px.H||H,px}; }
+  const g=groups[s.idx], H=s.H, W=Math.max(1,Math.round(g.W*H/g.H)), rot=(((s.rot||0)%360)+360)%360, ol=outlineSpec(s), E=cfxSpec(s,H);
+  if(s.font){ const px=glyphPixels(g,s.font,s.color,W,H,rot,0,{outline:ol,fx:E}); return {W:px.W||W,H:px.H||H,px}; }
   let px=g.px; if(s.color!==g.orig) px=px.map(p=>tintPx(p,g,s.color));
-  if(H!==g.H) px=px.map(p=>scalePx(p,g,W,H));
+  if(H!==g.H) px=px.map(p=>scalePx(p,g,W,H,E));
   if(ol) px=outlineBitmap(px,g,W,H,ol.hex,ol.o);
-  if(rot) return rotatePx(px,g,W,H,rot);
-  return {W,H,px};
+  const R=rot?rotatePx(px,g,W,H,rot):{W,H,px};
+  return E&&E.sh ? shadowPx(R,g,E,rot!==0) : R;
 }
 
 // ============================================================================
@@ -1487,14 +1564,15 @@ function inkMaxW(pxs, W, H, key) {   // widest digit ink (0-9) in a set of W x H
   return best;
 }
 function tiltSet(s, g, W, H, rot, ol) {
-  let R, natW;
-  if (s.font) { const px = glyphPixels(g, s.font, s.color, W, H, rot, 0, { rigid: true, outline: ol, qa: true }); R = { W: px.W, H: px.H, px };
-    natW = inkMaxW(glyphPixels(g, s.font, s.color, W, H, 0, 0, { outline: ol, qa: true }), W, H, g.key); }
+  let R, natW; const E = cfxSpec(s, H);
+  if (s.font) { const px = glyphPixels(g, s.font, s.color, W, H, rot, 0, { rigid: true, outline: ol, qa: true, fx: E, flatBg: true }); R = { W: px.W, H: px.H, px };
+    natW = inkMaxW(glyphPixels(g, s.font, s.color, W, H, 0, 0, { outline: ol, qa: true, fx: E, flatBg: true }), W, H, g.key); }
   else {
     let px = g.px; if (s.color !== g.orig) px = px.map(p => tintPx(p, g, s.color));
     if (H !== g.H) px = px.map(p => scalePx(p, g, W, H));
     if (ol) px = outlineBitmap(px, g, W, H, ol.hex, ol.o);
     natW = inkMaxW(px, W, H, g.key); R = rotateCellPx(px, g, W, H, rot, true);
+    if (E && E.sh) R = shadowPx(R, g, E, true);
   }
   const CW = R.W, CH = R.H, c0x = CW >> 1, c0y = CH >> 1, key = g.key, n = g.imgs.length;
   let LO = 1e9, HI = -1e9, VLO = 1e9, VHI = -1e9;
@@ -1532,7 +1610,7 @@ function setPixels(s) {
   }
   return setPixelsFlat(s);
 }
-function getPx(s){ const k=s.color+'|'+s.font+'|'+s.H+'|'+(s.rot||0)+'|'+(s.outline||'')+'|'+fontReady(s.font)+'|'+(s.pair?1:0)+'|'+(s.sp||0)+'|'+(s.vk||0)+'|'+(s.tilt?1:0); if(s._k!==k){ s._v=setPixels(s); s._k=k; } return s._v; }
+function getPx(s){ const k=s.color+'|'+s.font+'|'+s.H+'|'+(s.rot||0)+'|'+(s.outline||'')+'|'+fontReady(s.font)+'|'+(s.pair?1:0)+'|'+(s.sp||0)+'|'+(s.vk||0)+'|'+(s.tilt?1:0)+'|'+cfxKey(s); if(s._k!==k){ s._v=setPixels(s); s._k=k; } return s._v; }
 
 // ---- how big the finished face is (rotation and outlines make the pictures bigger) ----
 let _sizeT = 0;
@@ -1548,7 +1626,7 @@ function applyGroupEdits(buf){
   const repl=new Map(), extra=[], cnt=readU32(buf,CNT_OFF), newIdx={};
   for(const [sid,s] of Object.entries(sets)){
     const g=groups[s.idx], own=sid.includes(':');
-    if(!own && s.color===g.orig && !s.font && s.H===g.H && !s.rot && (!s.outline || s.outline==='off')) continue;
+    if(!own && s.color===g.orig && !s.font && s.H===g.H && !s.rot && (!s.outline || s.outline==='off') && !cfxTouches(s,g)) continue;
     const P=getPx(s), enc=P.px.map(p=>encodeImage(p,P.W,P.H));
     if(own){ newIdx[sid]=cnt+extra.length; extra.push(...enc); } else g.imgs.forEach((im,i)=>repl.set(im.idx,enc[i]));
     log(`${own?'own set for '+sid.split(':')[1]:g.members.join('+')}: ${s.font?'font "'+s.font+'", ':''}${s.rot?'rotated '+s.rot+'deg, ':''}${s.color}, ${P.W}x${P.H}${own?' (new images appended)':''}.`,'warn');
@@ -1574,6 +1652,7 @@ function refreshAll(){
     s.cellH=0;
     if(sid){ const set=sets[sid], P=getPx(set), V=visBox(P,sampleIdx(i,groups[set.idx]).length); s.vw=V.w; s.vh=V.h; if(P.tilt){ s.cellH=P.H; s.x=Math.max(0,s.x); s.y=Math.max(0,s.y); } } else { s.vw=s.w; s.vh=s.h; }
     if(s.vw<=IMG_W) s.x=Math.min(s.x,IMG_W-s.vw); if(s.vh<=IMG_H) s.y=Math.min(s.y,IMG_H-Math.max(s.vh,s.cellH||0)); });   // a widget wider than the screen keeps its position
+  if (cfx.plate !== 'off' && !cfxOff) drawBackground();     // the dim / plate sits under the widgets, so it follows them
   buildWidgetDOM(); updateWidgetTable();
 }
 function drawGlyphs(){
@@ -1708,7 +1787,7 @@ function updateGroupTable(){
   updateRotHint(); if (s.rot) scheduleSizeNote();
   const co = row.querySelector('.co');
   if (co) co.addEventListener('change', () => {
-    if (co.checked) { const nid = g.idx + ':' + w.key; sets[nid] = {...s}; wset[w.key] = nid; }
+    if (co.checked) { const nid = g.idx + ':' + w.key; sets[nid] = {...s, _sid: nid}; wset[w.key] = nid; }
     else { delete sets[sid]; wset[w.key] = String(g.idx); }
     markPairs();
     updateGroupTable(); refreshAll(); });
@@ -1806,7 +1885,12 @@ function buildPatchedBinCore() {
   if (!templateBytes) throw new Error('Load a template first.');
   let patched = new Uint8Array(templateBytes); // copy
 
-  if (photoImg) {
+  const FXR = bgRender();      // Clarity: contrast / colour / sharpen / dim or plate / dither, already quantised to RGB565
+  if (FXR) {
+    const raw = bgBytes(FXR.w565), off = imageOffsetCached;
+    patched.set(raw, off);
+    log(`Wrote ${raw.length} image bytes at 0x${off.toString(16)} (with clarity effects).`);
+  } else if (photoImg) {
     const mode = document.getElementById('sel-fit').value;
     const fitted = fitImageToCanvas(photoImg, IMG_W, IMG_H, mode);
     const raw = toRGB565BE(fitted);
@@ -2010,8 +2094,11 @@ function setTab(t) {
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'pane-' + t));
   $('tools').dataset.tab = t;
-  if (t === 'photo') resetView();           // photo mode edits the picture at 1×
-  setPhotoMode(t === 'photo');
+  if (t === 'photo' && imgView === 'photo') resetView();           // photo mode edits the picture at 1×
+  setPhotoMode(t === 'photo' && imgView === 'photo');
+  document.body.classList.toggle('fx-view', t === 'photo' && imgView === 'clarity');
+  if (t === 'photo' && imgView === 'clarity') { syncClarityUI(); scheduleClaritySize(); }
+  updateCompareChip();
   if (t === 'style') updateGroupTable();
   const p = $('pane-' + t); if (p) p.scrollTop = 0;
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
@@ -2214,6 +2301,303 @@ document.getElementById('p-choose').addEventListener('click', () => document.get
 document.querySelectorAll('#fit-chips button').forEach(b => b.addEventListener('click', () => {
   const sel = document.getElementById('sel-fit'); sel.value = b.dataset.fit; sel.dispatchEvent(new Event('change'));
 }));
+
+// ============================================================================
+// Clarity. Digit edges and shadow are baked into the digit pictures; dim / plate and the picture clean-up
+// (contrast, colour, sharpen, dither) are baked into the background. Everything is OFF by default, so an
+// untouched face exports byte for byte as before. All of it runs as one stage AFTER rasterising and BEFORE the
+// RGB565 quantise + RLE encode, so it works with outlines and the tilted pair too.
+// File-format limits that shape it: one transparent colour only (no real alpha), so an edge pixel or a shadow is
+// an opaque colour computed against the picture behind it; the background is a fixed-size raw image, so
+// everything done to it is free in bytes, while every extra shade in a digit picture costs RLE bytes.
+// ============================================================================
+const cfxBgOn = () => !cfxOff && (cfx.plate !== 'off' || !!cfx.contrast || !!cfx.sat || !!cfx.sharp || cfx.dither);
+const cfxDigOn = () => !cfxOff && (cfx.edge === 'matched' || cfx.shadow !== 'off');
+const cfxAny = () => cfxBgOn() || cfxDigOn();
+
+function sidOf(s) { return s._sid || Object.keys(sets).find(k => sets[k] === s) || null; }
+function timeSet(sid) { let t = false; WIDGET_DEFS.forEach((w, i) => { if (i <= 1 && wset[w.key] === sid) t = true; }); return t; }
+// where a set's pictures are drawn: every widget that uses it, and how many digit cells it shows
+function placementsOf(sid) {
+  const out = []; WIDGET_DEFS.forEach((w, i) => { if (wset[w.key] !== sid) return; const st = widgetState[w.key]; if (!st) return;
+    out.push({ x: st.x, y: st.y, w: st.vw || st.w || 20, h: st.vh || st.h || 20, n: sampleIdx(i, groups[sets[sid].idx]).length, vis: st.visible }); });
+  const v = out.filter(p => p.vis); return v.length ? v : out;
+}
+// The picture behind a set's cells, averaged over every place the same pictures are drawn (Hours and Minutes share
+// theirs, and the two cells of a widget share them too, so a busy background only ever gets an averaged colour).
+// perPixel: one colour per cell pixel; otherwise one flat colour for the whole box (tilted or turned cells).
+function bgSample(sid, CW, CH, perPixel, stride) {
+  const flat = [0, 0, 0]; if (!bgPx || !sid) return { map: null, flat };
+  const pls = placementsOf(sid), map = perPixel ? new Float32Array(CW * CH * 3) : null, cnt = perPixel ? new Uint8Array(CW * CH) : null;
+  let fr = 0, fg2 = 0, fb = 0, fc = 0; stride = stride || CW;
+  const acc = (sx, sy) => { const j = (sy * IMG_W + sx) * 4; fr += bgPx[j]; fg2 += bgPx[j + 1]; fb += bgPx[j + 2]; fc++; return j; };
+  for (const p of pls) {
+    if (!perPixel) { for (let y = Math.max(0, p.y); y < Math.min(IMG_H, p.y + p.h); y++) for (let x = Math.max(0, p.x); x < Math.min(IMG_W, p.x + p.w); x++) acc(x, y); continue; }
+    for (let k = 0; k < p.n; k++) { const ox = p.x + k * stride, oy = p.y;
+      for (let y = 0; y < CH; y++) { const sy = oy + y; if (sy < 0 || sy >= IMG_H) continue;
+        for (let x = 0; x < CW; x++) { const sx = ox + x; if (sx < 0 || sx >= IMG_W) continue;
+          const j = acc(sx, sy), m = y * CW + x; map[m * 3] += bgPx[j]; map[m * 3 + 1] += bgPx[j + 1]; map[m * 3 + 2] += bgPx[j + 2]; cnt[m]++; } } }
+  }
+  if (fc) { flat[0] = fr / fc; flat[1] = fg2 / fc; flat[2] = fb / fc; }
+  if (map) for (let m = 0; m < CW * CH; m++) { if (cnt[m]) { map[m * 3] /= cnt[m]; map[m * 3 + 1] /= cnt[m]; map[m * 3 + 2] /= cnt[m]; } else { map[m * 3] = flat[0]; map[m * 3 + 1] = flat[1]; map[m * 3 + 2] = flat[2]; } }
+  return { map, flat };
+}
+// What the digit effects do to one set (null = nothing: effects off, or this widget is out of scope).
+function cfxSpec(s, H) {
+  if (!cfxDigOn()) return null;
+  const sid = sidOf(s); if (cfx.scope === 'time' && !timeSet(sid)) return null;
+  const sh = cfx.shadow !== 'off', soft = cfx.shadow === 'soft', d = sh ? Math.max(1, Math.round(cfx.sDist * Math.min(1, H / 48))) : 0;
+  return { edge: cfx.edge === 'matched', sh, soft, d, gr: sh ? d + (soft ? 1 : 0) : 0, str: cfx.sStr / 100, tone: hex2rgb(outlineColourFor(s.color, 'auto')), sid,
+    bg(CW, CH, perPixel, stride) { return bgSample(sid, CW, CH, perPixel, stride); } };
+}
+// does an effect change this set's pictures? (artwork that is neither resized nor shadowed is left exactly as the template has it)
+function cfxTouches(s, g) { const E = cfxSpec(s, s.H); return !!E && (E.sh || (E.edge && s.H !== g.H)); }
+// Part of the picture-set cache key: changes when the settings, the picture behind the digits, or where they sit change.
+function cfxKey(s) {
+  if (!cfxDigOn()) return ''; const sid = sidOf(s); if (cfx.scope === 'time' && !timeSet(sid)) return '';
+  const where = cfxDrag ? 'drag' + cfxDrag : bgSigVal + ':' + placementsOf(sid).map(p => p.x + ',' + p.y + ',' + p.n).join(';');
+  return [cfx.edge, cfx.shadow, cfx.sDist, cfx.sStr, where].join(',');
+}
+// Shadow coverage 0..1 from an ink mask: the mask shifted down-right by d; "soft" blurs it and keeps 3 shades.
+function shadowCover(M, PW, PH, d, soft) {
+  const T = new Float32Array(PW * PH);
+  for (let y = d; y < PH; y++) for (let x = d; x < PW; x++) if (M[(y - d) * PW + (x - d)]) T[y * PW + x] = 1;
+  if (!soft) return T;
+  const A = new Float32Array(PW * PH), B = new Float32Array(PW * PH);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const i = y * PW + x;
+    A[i] = ((x > 0 ? T[i - 1] : 0) + 2 * T[i] + (x < PW - 1 ? T[i + 1] : 0)) / 4; }
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) { const i = y * PW + x;
+    B[i] = Math.round(((y > 0 ? A[i - PW] : 0) + 2 * A[i] + (y < PH - 1 ? A[i + PW] : 0)) / 4 * 3) / 3; }
+  return B;
+}
+// Final conversion of a rendered glyph (RGBA from the canvas) when effects are on: edge pixels either fade to black (classic)
+// or blend with the picture behind them (matched; faint pixels are kept too, since they now blend invisibly), and the
+// shadow is a darkened (or, under dark digits, lightened) copy of that same picture.
+function cfxConvert(a2, PW, PH, g, E, ol, fg, gain, qa, flat) {
+  const N = PW * PH, key = g.key, px = new Uint16Array(N), thr = E.edge && !qa ? 24 : 64;
+  const bgi = E.bg(PW, PH, !flat), map = bgi.map, fl = bgi.flat, tone = E.tone;
+  let S = null; if (E.sh) { const M = new Uint8Array(N); for (let i = 0; i < N; i++) M[i] = a2[i * 4 + 3] >= 64 ? 1 : 0; S = shadowCover(M, PW, PH, E.d, E.soft); }
+  for (let i = 0; i < N; i++) {
+    const al = a2[i * 4 + 3], sv = S ? S[i] : 0, ink = al >= thr;
+    if (!ink && sv <= 0) { px[i] = key; continue; }
+    let br = fl[0], bg2 = fl[1], bb = fl[2]; if (map) { br = map[i * 3]; bg2 = map[i * 3 + 1]; bb = map[i * 3 + 2]; }
+    if (sv > 0) { const t = E.str * sv; br += (tone[0] - br) * t; bg2 += (tone[1] - bg2) * t; bb += (tone[2] - bb) * t; }
+    let v;
+    if (!ink) v = pack565([br, bg2, bb]);
+    else {
+      let m = Math.min(1, al * gain / 255); if (qa) m = qAlpha(m);
+      const c = ol ? [a2[i * 4], a2[i * 4 + 1], a2[i * 4 + 2]] : fg;
+      v = E.edge ? pack565([br + (c[0] - br) * m, bg2 + (c[1] - bg2) * m, bb + (c[2] - bb) * m]) : pack565([c[0] * m, c[1] * m, c[2] * m]);
+    }
+    if (v === key) v ^= 1; px[i] = v;
+  }
+  return px;
+}
+// Shadow for bitmap artwork (icons, original digits): grows each picture down and right and fills the new shade pixels.
+function shadowPx(R, g, E, flat) {
+  const W = R.W, H = R.H, CW = W + E.gr, CH = H + E.gr, key = g.key, bgi = E.bg(CW, CH, !flat), tone = E.tone;
+  const px = R.px.map(p => {
+    const out = new Uint16Array(CW * CH).fill(key), M = new Uint8Array(CW * CH);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const v = p[y * W + x]; if (v !== key) { out[y * CW + x] = v; M[y * CW + x] = 1; } }
+    const S = shadowCover(M, CW, CH, E.d, E.soft);
+    for (let i = 0; i < CW * CH; i++) { if (out[i] !== key || S[i] <= 0) continue;
+      let br = bgi.flat[0], bg2 = bgi.flat[1], bb = bgi.flat[2]; if (bgi.map) { br = bgi.map[i * 3]; bg2 = bgi.map[i * 3 + 1]; bb = bgi.map[i * 3 + 2]; }
+      const t = E.str * S[i]; let v = pack565([br + (tone[0] - br) * t, bg2 + (tone[1] - bg2) * t, bb + (tone[2] - bb) * t]); if (v === key) v ^= 1; out[i] = v; }
+    return out; });
+  return { ...R, W: CW, H: CH, px };
+}
+
+// ---- background: contrast / colour / sharpen, dim or plate behind the widgets, then quantise (optionally dithered) ----
+function widgetBoxes() {   // the visible widgets the effects apply to
+  const out = []; WIDGET_DEFS.forEach((w, i) => { const s = widgetState[w.key], sid = wset[w.key]; if (!s || !s.visible || !sid) return; if (cfx.scope === 'time' && i > 1) return;
+    out.push({ x: s.x, y: s.y, w: s.vw || s.w || 20, h: s.vh || s.h || 20, color: sets[sid].color, i }); });
+  return out;
+}
+function bgBaseCanvas() {   // the photo as fitted, or the face's own background
+  const out = document.createElement('canvas'); out.width = IMG_W; out.height = IMG_H;
+  const ctx = out.getContext('2d', { willReadFrequently: true });
+  if (photoImg) ctx.drawImage(fitImageToCanvas(photoImg, IMG_W, IMG_H, document.getElementById('sel-fit').value), 0, 0);
+  else if (templateBytes) {
+    const off = imageOffsetCached, imgData = ctx.createImageData(IMG_W, IMG_H);
+    for (let p = 0, o = off; p < IMG_W * IMG_H; p++, o += 2) {
+      const val = (templateBytes[o] << 8) | templateBytes[o + 1];
+      const r = (val >> 11) & 0x1F, g = (val >> 5) & 0x3F, b = val & 0x1F;
+      imgData.data[p * 4 + 0] = (r * 255 / 31) | 0; imgData.data[p * 4 + 1] = (g * 255 / 63) | 0; imgData.data[p * 4 + 2] = (b * 255 / 31) | 0; imgData.data[p * 4 + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+  } else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, IMG_W, IMG_H); }
+  return out;
+}
+function processBg(base) {
+  const W = IMG_W, H = IMG_H, N = W * H, src = base.getContext('2d').getImageData(0, 0, W, H).data, f = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) { f[i * 3] = src[i * 4]; f[i * 3 + 1] = src[i * 4 + 1]; f[i * 3 + 2] = src[i * 4 + 2]; }
+  const cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
+  if (cfx.contrast || cfx.sat) {   // contrast pivots on the picture's own mean brightness, so it never shifts overall brightness
+    let mean = 0; for (let i = 0; i < N; i++) mean += 0.299 * f[i * 3] + 0.587 * f[i * 3 + 1] + 0.114 * f[i * 3 + 2]; mean /= N;
+    const k = 1 + cfx.contrast / 100, sa = 1 + cfx.sat / 100;
+    for (let i = 0; i < N; i++) { let r = f[i * 3], g = f[i * 3 + 1], b = f[i * 3 + 2];
+      if (cfx.sat) { const L = 0.299 * r + 0.587 * g + 0.114 * b; r = L + (r - L) * sa; g = L + (g - L) * sa; b = L + (b - L) * sa; }
+      if (cfx.contrast) { r = mean + (r - mean) * k; g = mean + (g - mean) * k; b = mean + (b - mean) * k; }
+      f[i * 3] = cl(r); f[i * 3 + 1] = cl(g); f[i * 3 + 2] = cl(b); }
+  }
+  if (cfx.sharp) {   // unsharp mask on brightness only (no colour fringes), with a small dead zone so flat areas stay flat
+    const Lm = new Float32Array(N), t = new Float32Array(N), amt = cfx.sharp / 100 * 1.4;
+    for (let i = 0; i < N; i++) Lm[i] = 0.299 * f[i * 3] + 0.587 * f[i * 3 + 1] + 0.114 * f[i * 3 + 2];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x; t[i] = (Lm[y * W + Math.max(0, x - 1)] + 2 * Lm[i] + Lm[y * W + Math.min(W - 1, x + 1)]) / 4; }
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = y * W + x, bl = (t[Math.max(0, y - 1) * W + x] + 2 * t[i] + t[Math.min(H - 1, y + 1) * W + x]) / 4;
+      let d = Lm[i] - bl; d = d > 0 ? Math.max(0, d - 1.2) : Math.min(0, d + 1.2); d *= amt;
+      f[i * 3] = cl(f[i * 3] + d); f[i * 3 + 1] = cl(f[i * 3 + 1] + d); f[i * 3 + 2] = cl(f[i * 3 + 2] + d); }
+  }
+  if (cfx.plate !== 'off') {   // a quiet backdrop behind each widget, in the opposite tone to its digits
+    const dim = cfx.plate === 'dim', op = cfx.pStr / 100 * (dim ? 0.9 : 1), pad = dim ? 6 : 4, F = dim ? 14 : 0, rad = dim ? 10 : 7;
+    for (const b of widgetBoxes()) {
+      const tone = outlineColourFor(b.color, 'auto') === '#000000' ? [8, 7, 13] : [248, 247, 252];
+      const cx = b.x + b.w / 2, cy = b.y + b.h / 2, hx = b.w / 2 + pad, hy = b.h / 2 + pad;
+      const x0 = Math.max(0, Math.floor(b.x - pad - F - 2)), x1 = Math.min(W, Math.ceil(b.x + b.w + pad + F + 2)), y0 = Math.max(0, Math.floor(b.y - pad - F - 2)), y1 = Math.min(H, Math.ceil(b.y + b.h + pad + F + 2));
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        const qx = Math.abs(x + 0.5 - cx) - (hx - rad), qy = Math.abs(y + 0.5 - cy) - (hy - rad);
+        const d = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad;
+        let m; if (dim) { const u = Math.max(0, Math.min(1, (d + 4) / (F + 4))); m = 1 - u * u * (3 - 2 * u); } else m = Math.max(0, Math.min(1, 0.5 - d));
+        if (m <= 0) continue; const t = m * op, i = (y * W + x) * 3;
+        f[i] += (tone[0] - f[i]) * t; f[i + 1] += (tone[1] - f[i + 1]) * t; f[i + 2] += (tone[2] - f[i + 2]) * t; }
+    }
+  }
+  const w565 = new Uint16Array(N), rgba = new Uint8ClampedArray(N * 4), q = [0, 0, 0], LV = [31, 63, 31];
+  for (let y = 0; y < H; y++) {
+    const dir = cfx.dither && (y & 1) ? -1 : 1;
+    for (let k = 0; k < W; k++) {
+      const x = dir > 0 ? k : W - 1 - k, i = y * W + x;
+      for (let c = 0; c < 3; c++) {
+        const v = cl(f[i * 3 + c]), L = LV[c], qv = Math.round(v / 255 * L); q[c] = qv;
+        if (cfx.dither) { const e = v - qv * 255 / L;
+          if (x + dir >= 0 && x + dir < W) f[(i + dir) * 3 + c] += e * 7 / 16;
+          if (y + 1 < H) { if (x - dir >= 0 && x - dir < W) f[(i + W - dir) * 3 + c] += e * 3 / 16; f[(i + W) * 3 + c] += e * 5 / 16; if (x + dir >= 0 && x + dir < W) f[(i + W + dir) * 3 + c] += e * 1 / 16; } }
+      }
+      w565[i] = (q[0] << 11) | (q[1] << 5) | q[2];
+      rgba[i * 4] = Math.round(q[0] * 255 / 31); rgba[i * 4 + 1] = Math.round(q[1] * 255 / 63); rgba[i * 4 + 2] = Math.round(q[2] * 255 / 31); rgba[i * 4 + 3] = 255;
+    }
+  }
+  return { rgba, w565 };
+}
+function bgRender() { return cfxBgOn() ? processBg(bgBaseCanvas()) : null; }
+function bgBytes(w565) { const o = new Uint8Array(w565.length * 2); for (let i = 0; i < w565.length; i++) { o[i * 2] = w565[i] >> 8; o[i * 2 + 1] = w565[i] & 255; } return o; }
+let _cfxBgRaf = 0;
+function cfxBgSoon() { if (_cfxBgRaf) return; _cfxBgRaf = requestAnimationFrame(() => { _cfxBgRaf = 0; drawBackground(); }); }
+
+// ---- Auto: look at the raw picture under the widgets and pick what it needs ----
+function autoMetrics() {
+  if (!bgBase) return null; let minS = 99, busy = 0, n = 0;
+  for (const b of widgetBoxes()) {
+    const x0 = Math.max(0, Math.floor(b.x)), y0 = Math.max(0, Math.floor(b.y)), x1 = Math.min(IMG_W, Math.ceil(b.x + b.w)), y1 = Math.min(IMG_H, Math.ceil(b.y + b.h)); if (x1 <= x0 || y1 <= y0) continue;
+    const st = Math.max(1, Math.ceil((x1 - x0) * (y1 - y0) / 700)), L = [], Y = []; let c = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { if (c++ % st) continue; const j = (y * IMG_W + x) * 4, r = bgBase[j], g = bgBase[j + 1], bl = bgBase[j + 2]; L.push(lumRGB(r, g, bl)); Y.push(0.299 * r + 0.587 * g + 0.114 * bl); }
+    const mu = Y.reduce((a, v) => a + v, 0) / Y.length, sd = Math.sqrt(Y.reduce((a, v) => a + (v - mu) * (v - mu), 0) / Y.length);
+    minS = Math.min(minS, contrastScore(lumRGB(...hex2rgb(b.color)), L)); busy = Math.max(busy, sd); n++;
+  }
+  return n ? { minS, busy } : null;
+}
+function autoPick(m) {
+  const o = { edge: cfx.edge === 'matched' ? (m.busy > 40 ? 'classic' : 'matched') : (m.busy < 28 ? 'matched' : 'classic'), shadow: 'off', sDist: 2, sStr: 60, plate: 'off', pStr: 30 };
+  if (m.minS < 7) { o.shadow = 'crisp'; o.sDist = 1; o.sStr = 50; }
+  if (m.minS < 4.5) { o.shadow = 'soft'; o.sDist = 2; o.sStr = 70; o.plate = 'dim'; o.pStr = 25; }
+  if (m.minS < 3) { o.sStr = 80; o.pStr = 40; }
+  o.sharp = photoImg ? 25 : 0; o.dither = !!photoImg;
+  return o;
+}
+let _autoT = 0, _autoBusy = false;
+function scheduleAuto() { if (!cfx.auto) return; clearTimeout(_autoT); _autoT = setTimeout(() => runAuto(false), 240); }
+function runAuto(force) {
+  if (!cfx.auto || !templateBytes || _autoBusy) return; const m = autoMetrics(); if (!m) { syncClarityUI(); return; }
+  const o = autoPick(m); let ch = !!force; for (const k in o) if (cfx[k] !== o[k]) ch = true;
+  if (!ch) { syncClarityUI(); return; }
+  _autoBusy = true; try { Object.assign(cfx, o); drawBackground(); refreshAll(); } finally { _autoBusy = false; }
+  syncClarityUI(); scheduleClaritySize();
+}
+function autoSummary() {
+  const p = []; if (cfx.edge === 'matched') p.push('matched edges'); if (cfx.shadow !== 'off') p.push(cfx.shadow + ' shadow');
+  if (cfx.plate !== 'off') p.push(cfx.plate + ' behind the digits'); if (cfx.sharp) p.push('light sharpening'); if (cfx.dither) p.push('dither');
+  return p.length ? 'Auto chose ' + p.join(', ') + '.' : 'Auto found nothing that needs fixing here.';
+}
+
+// ---- the Clarity view ----
+function fmtCfx(k, v) { return k === 'sDist' ? v + ' px' : (k === 'sStr' || k === 'pStr' || k === 'sharp') ? v + '%' : (v > 0 ? '+' : '') + v; }
+function cellSpread() {   // how different is the picture behind Hours and Minutes? (their digit pictures are shared, so colours are averaged)
+  if (!bgPx || !(cfx.edge === 'matched' || cfx.shadow !== 'off') || !cfxDigOn()) return 0; let worst = 0;
+  for (const [sid] of Object.entries(sets)) { const s = sets[sid]; if (!timeSet(sid)) continue; const pls = placementsOf(sid), P = getPx(s); if (P.tilt) continue;
+    const cells = []; for (const p of pls) for (let k = 0; k < p.n; k++) cells.push({ x: p.x + k * P.W, y: p.y }); if (cells.length < 2) continue;
+    let sum = 0, cnt = 0;
+    for (let y = 0; y < P.H; y += 3) for (let x = 0; x < P.W; x += 3) { let lo = 1e9, hi = -1e9;
+      for (const c of cells) { const sx = c.x + x, sy = c.y + y; if (sx < 0 || sx >= IMG_W || sy < 0 || sy >= IMG_H) continue; const j = (sy * IMG_W + sx) * 4, L = 0.299 * bgPx[j] + 0.587 * bgPx[j + 1] + 0.114 * bgPx[j + 2]; lo = Math.min(lo, L); hi = Math.max(hi, L); }
+      if (hi >= lo) { sum += hi - lo; cnt++; } }
+    if (cnt) worst = Math.max(worst, sum / cnt); }
+  return worst;
+}
+function syncClarityUI() {
+  const root = $('iv-clarity'); if (!root) return;
+  root.querySelectorAll('.chips[data-fx]').forEach(c => c.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(cfx[c.dataset.fx]) === b.dataset.v)));
+  root.querySelectorAll('input[data-k]').forEach(i => { if (document.activeElement !== i) i.value = cfx[i.dataset.k]; const o = i.parentElement.querySelector('.sv'); if (o) o.textContent = fmtCfx(i.dataset.k, cfx[i.dataset.k]); });
+  $('cl-auto').checked = cfx.auto; $('cl-dither').checked = cfx.dither;
+  $('r-sdist').hidden = $('r-sstr').hidden = cfx.shadow === 'off'; $('r-pstr').hidden = cfx.plate === 'off';
+  $('h-edge').textContent = cfx.edge === 'matched' ? 'Edge pixels blend into the picture behind them.' : 'Edge pixels fade to black.';
+  const sp = cellSpread(); $('h-spread').hidden = sp < 40;
+  const au = $('cl-auto-sum'); au.hidden = !cfx.auto; au.textContent = autoSummary();
+  const any = cfxAny(); $('cl-reset').disabled = !(any || cfx.auto || cfx.scope !== 'all');
+  updateCompareChip();
+}
+function cfxChanged(k) {
+  if (k !== 'scope') cfx.auto = false;
+  syncClarityUI();
+  if (_cfxRaf) return; _cfxRaf = requestAnimationFrame(() => { _cfxRaf = 0; drawBackground(); refreshAll(); syncClarityUI(); scheduleClaritySize(); if (cfx.auto) scheduleAuto(); });
+}
+let _cfxRaf = 0;
+function cfxSet(k, v) {
+  if (cfx[k] === v) return; cfx[k] = v;
+  if (k === 'scope' && cfx.auto) { cfx.scope = v; runAuto(true); return; }
+  cfxChanged(k);
+}
+function cfxCompare(on) {   // hold to see the face without any clarity effect
+  if (cfxOff === on) return; cfxOff = on; $('fx-compare').classList.toggle('hold', on);
+  drawBackground(); drawGlyphs();
+}
+function updateCompareChip() { const c = $('fx-compare'); if (c) c.hidden = !(curTab === 'photo' && imgView === 'clarity' && (cfxAny() || cfxOff)); }
+function setImgView(v) {
+  imgView = v; $('iv-photo').hidden = v !== 'photo'; $('iv-clarity').hidden = v !== 'clarity'; $('tools').dataset.view = v;
+  document.querySelectorAll('#img-seg button').forEach(b => b.classList.toggle('on', b.dataset.iv === v));
+  if (curTab === 'photo') { if (v === 'photo') resetView(); setPhotoMode(v === 'photo'); }
+  document.body.classList.toggle('fx-view', curTab === 'photo' && v === 'clarity');
+  if (v === 'clarity') { syncClarityUI(); scheduleClaritySize(); }
+  const p = $('pane-photo'); if (p) p.scrollTop = 0; const b = $('clbody'); if (b) b.scrollTop = 0;
+  updateCompareChip();
+}
+// face size now, and what the effects add to it (sends are only proven up to about 235 KB)
+let _clT = 0;
+function scheduleClaritySize() { clearTimeout(_clT); _clT = setTimeout(updateClaritySize, 380); }
+function updateClaritySize() {
+  const el = $('cl-size'), wr = $('cl-warn'); if (!el || !templateBytes || curTab !== 'photo' || imgView !== 'clarity') return;
+  const n = faceSize(); if (n == null) { el.textContent = ''; wr.hidden = true; return; }
+  let delta = 0;
+  if (cfxAny()) {   // baseline: the same face with every effect off (the picture caches are put back afterwards)
+    const keep = Object.values(sets).map(s => [s, s._k, s._v]); cfxOff = true;
+    try { const b = faceSize(); if (b != null) delta = n - b; } finally { cfxOff = false; keep.forEach(([s, k, v]) => { s._k = k; s._v = v; }); }
+  }
+  const kb = Math.round(n / 1024); el.className = 'clsize' + (n > KNOWN_GOOD_BYTES ? ' warn' : '');
+  el.textContent = kb + ' KB' + (delta ? ' · ' + (delta > 0 ? '+' : '−') + Math.max(1, Math.round(Math.abs(delta) / 1024)) + ' KB' : '');
+  wr.hidden = n <= KNOWN_GOOD_BYTES; wr.textContent = `Face size ${kb} KB is bigger than any face known to send (230 KB). Fewer effects or a smaller height helps.`;
+}
+(function wireClarity() {
+  const root = $('iv-clarity'); if (!root) return;
+  document.querySelectorAll('#img-seg button').forEach(b => b.addEventListener('click', () => { if (b.dataset.iv !== imgView) { buzz(); setImgView(b.dataset.iv); } }));
+  root.addEventListener('click', e => { const b = e.target.closest('.chips[data-fx] button'); if (b) { const k = b.parentElement.dataset.fx; cfxSet(k, b.dataset.v); } });
+  root.addEventListener('input', e => { const i = e.target.closest('input[data-k]'); if (i) cfxSet(i.dataset.k, +i.value); });
+  $('cl-dither').addEventListener('change', e => cfxSet('dither', e.target.checked));
+  $('cl-auto').addEventListener('change', e => { cfx.auto = e.target.checked; if (cfx.auto) runAuto(true); else syncClarityUI(); });
+  $('cl-reset').addEventListener('click', () => { Object.assign(cfx, CFX_DEFAULT); drawBackground(); refreshAll(); syncClarityUI(); scheduleClaritySize(); });
+  const cc = $('fx-compare');
+  cc.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); try { cc.setPointerCapture(e.pointerId); } catch (_) {} cfxCompare(true); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev => cc.addEventListener(ev, () => cfxCompare(false)));
+  cc.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('blur', () => cfxCompare(false));
+})();
 
 // ============================================================================
 // Native (Android app) glue — only active when the Kotlin bridge `Android` exists
